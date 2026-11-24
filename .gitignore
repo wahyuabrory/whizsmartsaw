@@ -1,0 +1,4 @@
+# NetBeans build output and machine-local IDE metadata
+build/
+dist/
+nbproject/private/
