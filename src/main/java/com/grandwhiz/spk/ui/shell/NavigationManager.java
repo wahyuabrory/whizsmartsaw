@@ -1,6 +1,7 @@
 package com.grandwhiz.spk.ui.shell;
 
 import com.grandwhiz.spk.model.User;
+import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.auth.LoginPanel;
 import com.grandwhiz.spk.ui.component.AboutPanel;
 import com.grandwhiz.spk.ui.component.ModalBorder;
@@ -58,7 +59,11 @@ public final class NavigationManager {
     }
 
     public static void logout() {
-        SessionContext.clear();
+        if (ServiceRegistry.isInitialized()) {
+            ServiceRegistry.get().authService().logout();
+        } else {
+            SessionContext.clear();
+        }
         currentForm = null;
         FormRegistry.clear();
 

@@ -2,13 +2,14 @@ package com.grandwhiz.spk.ui.auth;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.grandwhiz.spk.config.AppConfig;
-import com.grandwhiz.spk.model.Role;
 import com.grandwhiz.spk.model.User;
+import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.AppResources;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.shell.BaseForm;
 import com.grandwhiz.spk.ui.shell.NavigationManager;
+import com.grandwhiz.spk.util.AppException;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.net.URL;
@@ -166,26 +167,14 @@ public class LoginPanel extends BaseForm {
         String username = txtUsername.getText().trim();
         String password = new String(txtPassword.getPassword());
 
-        // TODO Fase 2: ganti stub preview ini dengan AuthService (BCrypt + SQLite).
-        User user = authenticatePreviewUser(username, password);
-        if (user != null) {
+        try {
+            User user = ServiceRegistry.get().authService().login(username, password);
             NavigationManager.login(user);
             resetForm();
-        } else {
-            Toast.show(this, Toast.Type.ERROR,
-                    "Username atau kata sandi salah (Mode Preview: admin/admin123 atau manajer/manajer123)",
-                    AlertUtils.getOptionAlert());
+        } catch (AppException ex) {
+            Toast.show(this, Toast.Type.ERROR, ex.getMessage(), AlertUtils.getOptionAlert());
+            txtPassword.requestFocusInWindow();
         }
-    }
-
-    private User authenticatePreviewUser(String username, String password) {
-        if ("admin".equals(username) && "admin123".equals(password)) {
-            return new User(1L, "admin", "Staf QA Hotel (Admin)", Role.ADMIN, true);
-        }
-        if ("manajer".equals(username) && "manajer123".equals(password)) {
-            return new User(2L, "manajer", "Duty Manager Hotel", Role.MANAJER, true);
-        }
-        return null;
     }
 
     private void resetForm() {
