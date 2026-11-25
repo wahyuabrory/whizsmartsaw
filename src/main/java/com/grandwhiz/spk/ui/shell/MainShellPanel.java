@@ -3,16 +3,24 @@ package com.grandwhiz.spk.ui.shell;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.grandwhiz.spk.config.AppConfig;
 import com.grandwhiz.spk.config.ThemePalette;
+import com.grandwhiz.spk.model.EvaluationPeriod;
 import com.grandwhiz.spk.model.Role;
 import com.grandwhiz.spk.model.User;
+import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
+import com.grandwhiz.spk.util.AppEventBus;
+import com.grandwhiz.spk.util.AppEventBus.EventType;
 import com.grandwhiz.spk.util.SessionContext;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
 import javax.swing.JToolBar;
@@ -28,11 +36,14 @@ public class MainShellPanel extends JPanel {
     private static final SimpleDateFormat CLOCK_FORMAT = new SimpleDateFormat("dd-MM-yyyy HH:mm:ss");
 
     private JPanel mainPanel;
-    private JComboBox<String> cbxActivePeriod;
+    private JComboBox<EvaluationPeriod> cbxActivePeriod;
     private JLabel lbUserBadge;
+    private boolean suppressPeriodEvents = false;
 
     public MainShellPanel() {
         init();
+        AppEventBus.subscribe(EventType.PERIOD_CHANGED, event -> refreshPeriods());
+        AppEventBus.subscribe(EventType.CALCULATION_UPDATED, event -> refreshPeriods());
     }
 
     private void init() {
@@ -60,15 +71,35 @@ public class MainShellPanel extends JPanel {
         });
         toolbar.add(buttonDrawer);
 
-        JPanel periodPanel = new JPanel(new MigLayout("insets 0, gapx 6", "[][220!]", "[]"));
+        JPanel periodPanel = new JPanel(new MigLayout("insets 0, gapx 6", "[][240!]", "[]"));
         periodPanel.setOpaque(false);
-        JLabel lbPeriod = new JLabel("Periode Aktif:");
+        JLabel lbPeriod = new JLabel("Periode:");
         lbPeriod.putClientProperty(FlatClientProperties.STYLE, "font:bold 12;foreground:@secondaryColor");
-        cbxActivePeriod = new JComboBox<>(new String[]{SessionContext.getActivePeriodLabel()});
+        cbxActivePeriod = new JComboBox<>();
+        cbxActivePeriod.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(
+                    JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof EvaluationPeriod period) {
+                    setText(period.getDisplayLabel() + (period.isActive() ? " (Aktif)" : ""));
+                } else {
+                    setText("Belum ada periode evaluasi");
+                }
+                return this;
+            }
+        });
         cbxActivePeriod.addActionListener(e -> {
+            if (suppressPeriodEvents) {
+                return;
+            }
             Object selected = cbxActivePeriod.getSelectedItem();
-            if (selected != null) {
-                SessionContext.setActivePeriodLabel(selected.toString());
+            if (selected instanceof EvaluationPeriod period) {
+                EvaluationPeriod current = SessionContext.getActivePeriod();
+                if (current == null || current.getId() != period.getId()) {
+                    SessionContext.setActivePeriod(period);
+                    AppEventBus.publish(EventType.PERIOD_CHANGED);
+                }
             }
         });
         periodPanel.add(lbPeriod);
@@ -129,6 +160,51 @@ public class MainShellPanel extends JPanel {
         String roleCode = user.getRole() != null ? user.getRole().getCode() : Role.MANAJER.getCode();
         lbUserBadge.setText(user.getFullName() + " [" + roleCode + "]");
         lbUserBadge.setForeground(user.getRole() == Role.ADMIN ? ThemePalette.ACCENT_NAVY : ThemePalette.RANK_GOOD_FG);
+    }
+
+    public final void refreshPeriods() {
+        if (!ServiceRegistry.isInitialized()) {
+            return;
+        }
+        suppressPeriodEvents = true;
+        try {
+            List<EvaluationPeriod> periods = ServiceRegistry.get().evaluationService().listAllPeriods();
+            cbxActivePeriod.removeAllItems();
+            if (periods.isEmpty()) {
+                cbxActivePeriod.addItem(null);
+                SessionContext.setActivePeriod(null);
+                return;
+            }
+            for (EvaluationPeriod period : periods) {
+                cbxActivePeriod.addItem(period);
+            }
+
+            EvaluationPeriod target = SessionContext.getActivePeriod();
+            int selectedIdx = -1;
+            if (target != null) {
+                for (int i = 0; i < periods.size(); i++) {
+                    if (periods.get(i).getId() == target.getId()) {
+                        selectedIdx = i;
+                        break;
+                    }
+                }
+            }
+            if (selectedIdx < 0) {
+                for (int i = 0; i < periods.size(); i++) {
+                    if (periods.get(i).isActive()) {
+                        selectedIdx = i;
+                        break;
+                    }
+                }
+            }
+            if (selectedIdx < 0) {
+                selectedIdx = 0;
+            }
+            cbxActivePeriod.setSelectedIndex(selectedIdx);
+            SessionContext.setActivePeriod(periods.get(selectedIdx));
+        } finally {
+            suppressPeriodEvents = false;
+        }
     }
 
     public void setForm(BaseForm form) {

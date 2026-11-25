@@ -1,5 +1,6 @@
 package com.grandwhiz.spk.ui.shell;
 
+import com.grandwhiz.spk.model.EvaluationPeriod;
 import com.grandwhiz.spk.model.User;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.auth.LoginPanel;
@@ -8,6 +9,7 @@ import com.grandwhiz.spk.ui.component.ModalBorder;
 import com.grandwhiz.spk.ui.panel.DashboardPanel;
 import com.grandwhiz.spk.util.SessionContext;
 import java.awt.Color;
+import java.util.List;
 import javax.swing.JFrame;
 import raven.modal.Drawer;
 import raven.modal.ModalDialog;
@@ -40,8 +42,21 @@ public final class NavigationManager {
         }
     }
 
+    public static void navigateTo(Class<? extends BaseForm> formClass) {
+        Drawer.setSelectedItemClass(formClass);
+        showForm(FormRegistry.getForm(formClass));
+    }
+
     public static void login(User user) {
         SessionContext.setCurrentUser(user);
+        if (ServiceRegistry.isInitialized()) {
+            EvaluationPeriod active = ServiceRegistry.get().evaluationService().getActivePeriod()
+                    .orElseGet(() -> {
+                        List<EvaluationPeriod> all = ServiceRegistry.get().evaluationService().listAllPeriods();
+                        return all.isEmpty() ? null : all.get(0);
+                    });
+            SessionContext.setActivePeriod(active);
+        }
         currentForm = null;
         FormRegistry.clear();
 
@@ -50,6 +65,7 @@ public final class NavigationManager {
 
         MainShellPanel shell = getMainShellPanel();
         shell.refreshUserContext();
+        shell.refreshPeriods();
 
         mainFrame.getContentPane().removeAll();
         mainFrame.getContentPane().add(shell);
