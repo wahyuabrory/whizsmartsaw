@@ -1,0 +1,23 @@
+# Build & Maven
+target/
+dependency-reduced-pom.xml
+*.class
+
+# Runtime data, logs, reports, & backups
+data/
+logs/
+reports/
+backups/
+*.log
+
+# Local documentation
+docs/
+
+# IDE & OS metadata
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+Thumbs.db
+.DS_Store

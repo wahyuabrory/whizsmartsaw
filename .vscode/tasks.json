@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Maven: Compile",
+      "type": "shell",
+      "command": "mvn compile",
+      "problemMatcher": ["$javac"]
+    },
+    {
+      "label": "Maven: Run Unit Tests",
+      "type": "shell",
+      "command": "mvn test",
+      "group": "test",
+      "problemMatcher": ["$javac"]
+    },
+    {
+      "label": "Maven: Package Fat JAR",
+      "type": "shell",
+      "command": "mvn clean package",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$javac"]
+    },
+    {
+      "label": "App: Run Fat JAR",
+      "type": "shell",
+      "command": "java -jar target/spk-grandwhiz-1.0.0.jar",
+      "dependsOn": "Maven: Package Fat JAR",
+      "problemMatcher": []
+    }
+  ]
+}

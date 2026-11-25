@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Run SPK Grand Whiz (MainApp)",
+      "request": "launch",
+      "mainClass": "com.grandwhiz.spk.app.MainApp",
+      "projectName": "spk-grandwhiz",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}
