@@ -66,4 +66,30 @@ public final class AppConfig {
         }
         return PROPERTIES.getProperty(key, defaultValue);
     }
+
+    public static Path getDbPath() {
+        return Paths.get(get("db.path", "./data/spk_grandwhiz.db"));
+    }
+
+    public static Path getReportsDir() {
+        return Paths.get(get("reports.dir", "./reports"));
+    }
+
+    public static Path getBackupDir() {
+        return Paths.get(get("backup.dir", "./backups"));
+    }
+
+    public static void ensureRuntimeDirectories() {
+        try {
+            Path dbParent = getDbPath().toAbsolutePath().normalize().getParent();
+            if (dbParent != null) {
+                Files.createDirectories(dbParent);
+            }
+            Files.createDirectories(getReportsDir());
+            Files.createDirectories(getBackupDir());
+            Files.createDirectories(Paths.get("logs"));
+        } catch (IOException ex) {
+            throw new IllegalStateException("Gagal menyiapkan direktori runtime aplikasi", ex);
+        }
+    }
 }
