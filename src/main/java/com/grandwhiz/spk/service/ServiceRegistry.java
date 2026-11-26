@@ -23,6 +23,8 @@ public final class ServiceRegistry {
     private final MasterDataService masterDataService;
     private final EvaluationService evaluationService;
     private final CsvImportService csvImportService;
+    private final PdfReportService pdfReportService;
+    private final BackupService backupService;
 
     private ServiceRegistry(DatabaseManager databaseManager) {
         this.databaseManager = Objects.requireNonNull(databaseManager, "DatabaseManager tidak boleh null");
@@ -41,6 +43,8 @@ public final class ServiceRegistry {
         this.evaluationService = new EvaluationService(
                 databaseManager, periodDao, scoreDao, resultDao, criterionDao, alternativeDao, calculatorService);
         this.csvImportService = new CsvImportService();
+        this.pdfReportService = new PdfReportService();
+        this.backupService = new BackupService(databaseManager);
     }
 
     public static synchronized void initialize(DatabaseManager databaseManager) {
@@ -84,5 +88,13 @@ public final class ServiceRegistry {
 
     public CsvImportService csvImportService() {
         return csvImportService;
+    }
+
+    public PdfReportService pdfReportService() {
+        return pdfReportService;
+    }
+
+    public BackupService backupService() {
+        return backupService;
     }
 }
