@@ -50,7 +50,7 @@ public class AlternativesPanel extends BaseForm {
 
     public AlternativesPanel() {
         init();
-        AppEventBus.subscribe(EventType.ALTERNATIVES_UPDATED, e -> loadData());
+        subscribeEvent(EventType.ALTERNATIVES_UPDATED, e -> loadData());
     }
 
     @Override

@@ -89,6 +89,7 @@ public final class NavigationManager {
         mainFrame.getContentPane().removeAll();
         LoginPanel login = getLoginPanel();
         login.formCheck();
+        login.formOpen();
         mainFrame.getContentPane().add(login);
         mainFrame.repaint();
         mainFrame.revalidate();

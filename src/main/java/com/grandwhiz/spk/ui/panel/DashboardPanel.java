@@ -58,8 +58,8 @@ public class DashboardPanel extends BaseForm {
 
     public DashboardPanel() {
         init();
-        AppEventBus.subscribe(EventType.PERIOD_CHANGED, e -> loadData());
-        AppEventBus.subscribe(EventType.CALCULATION_UPDATED, e -> loadData());
+        subscribeEvent(EventType.PERIOD_CHANGED, e -> loadData());
+        subscribeEvent(EventType.CALCULATION_UPDATED, e -> loadData());
     }
 
     @Override

@@ -5,6 +5,7 @@ import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.model.User;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
+import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.shell.BaseForm;
@@ -69,6 +70,7 @@ public class ChangePasswordPanel extends BaseForm {
         JButton btnSave = new JButton("Simpan Kata Sandi Baru", SvgIconUtil.icon("save_white.svg", 0.7f));
         btnSave.putClientProperty(FlatClientProperties.STYLE, "background:@accentColor;foreground:rgb(255,255,255);font:bold 13");
         btnSave.addActionListener(e -> submit());
+        FormInputUtil.bindEnterKey(this::submit, txtOldPassword, txtNewPassword, txtConfirmPassword);
 
         formCard.add(lbUserIdentity);
         formCard.add(lbOld);

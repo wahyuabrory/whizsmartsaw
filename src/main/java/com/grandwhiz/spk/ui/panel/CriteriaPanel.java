@@ -51,7 +51,7 @@ public class CriteriaPanel extends BaseForm {
 
     public CriteriaPanel() {
         init();
-        AppEventBus.subscribe(EventType.CRITERIA_UPDATED, e -> loadData());
+        subscribeEvent(EventType.CRITERIA_UPDATED, e -> loadData());
     }
 
     @Override

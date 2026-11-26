@@ -32,6 +32,9 @@ public final class FormRegistry {
     }
 
     public static synchronized void clear() {
+        for (BaseForm form : FORMS_MAP.values()) {
+            form.formDispose();
+        }
         FORMS_MAP.clear();
     }
 }

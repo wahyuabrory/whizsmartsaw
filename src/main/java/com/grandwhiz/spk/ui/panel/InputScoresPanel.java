@@ -74,9 +74,9 @@ public class InputScoresPanel extends BaseForm {
 
     public InputScoresPanel() {
         init();
-        AppEventBus.subscribe(EventType.PERIOD_CHANGED, e -> refreshPeriodsAndMatrix());
-        AppEventBus.subscribe(EventType.CRITERIA_UPDATED, e -> loadMatrix());
-        AppEventBus.subscribe(EventType.ALTERNATIVES_UPDATED, e -> loadMatrix());
+        subscribeEvent(EventType.PERIOD_CHANGED, e -> refreshPeriodsAndMatrix());
+        subscribeEvent(EventType.CRITERIA_UPDATED, e -> loadMatrix());
+        subscribeEvent(EventType.ALTERNATIVES_UPDATED, e -> loadMatrix());
     }
 
     @Override

@@ -18,6 +18,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import net.miginfocom.swing.MigLayout;
 import raven.extras.AvatarIcon;
 import raven.modal.Toast;
@@ -34,6 +35,12 @@ public class LoginPanel extends BaseForm {
     public LoginPanel() {
         init();
         registerEnterKeyListeners();
+    }
+
+    @Override
+    public void formOpen() {
+        resetForm();
+        SwingUtilities.invokeLater(() -> txtUsername.requestFocusInWindow());
     }
 
     private void init() {

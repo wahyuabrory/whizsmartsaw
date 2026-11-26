@@ -79,8 +79,8 @@ public class ResultsPanel extends BaseForm {
 
     public ResultsPanel() {
         init();
-        AppEventBus.subscribe(EventType.PERIOD_CHANGED, e -> loadData());
-        AppEventBus.subscribe(EventType.CALCULATION_UPDATED, e -> loadData());
+        subscribeEvent(EventType.PERIOD_CHANGED, e -> loadData());
+        subscribeEvent(EventType.CALCULATION_UPDATED, e -> loadData());
     }
 
     @Override

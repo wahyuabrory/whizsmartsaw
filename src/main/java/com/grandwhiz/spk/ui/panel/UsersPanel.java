@@ -50,7 +50,7 @@ public class UsersPanel extends BaseForm {
 
     public UsersPanel() {
         init();
-        AppEventBus.subscribe(EventType.USERS_UPDATED, e -> loadData());
+        subscribeEvent(EventType.USERS_UPDATED, e -> loadData());
     }
 
     @Override

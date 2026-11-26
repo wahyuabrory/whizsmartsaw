@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.grandwhiz.spk.model.EvaluationPeriod;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
+import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.ModalBorder;
 import com.grandwhiz.spk.ui.shell.NavigationManager;
 import com.grandwhiz.spk.util.AppException;
@@ -88,6 +89,7 @@ public class PeriodDialog extends JPanel {
         JButton btnSave = new JButton("Simpan");
         btnSave.putClientProperty(FlatClientProperties.STYLE, "background:@accentColor;foreground:rgb(255,255,255);font:bold 12");
         btnSave.addActionListener(e -> save());
+        FormInputUtil.bindEnterKey(this::save, txtCode, txtTitle, txtStartDate, txtEndDate);
 
         actions.add(btnCancel, "h 34!");
         actions.add(btnSave, "h 34!");
