@@ -1,0 +1,8 @@
+# Contoh konfigurasi koneksi MySQL eksternal (salin menjadi ./config/db.properties)
+db.host=localhost
+db.port=3306
+db.name=spk_grandwhiz
+db.user=spk_app
+db.password=spk_password
+db.useSsl=false
+db.allowPublicKeyRetrieval=true

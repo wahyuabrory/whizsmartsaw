@@ -1,0 +1,26 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: grandwhiz-spk-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: spk_grandwhiz
+      MYSQL_USER: spk_app
+      MYSQL_PASSWORD: spk_password
+      MYSQL_ROOT_PASSWORD: root_password
+      TZ: Asia/Jakarta
+    ports:
+      - "3306:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  mysql_data:

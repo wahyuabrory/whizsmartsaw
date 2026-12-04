@@ -2,94 +2,70 @@ package com.grandwhiz.spk.config;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Properties;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
- * Loader konfigurasi aplikasi dari classpath (/config/app.properties)
- * dengan dukungan override opsional di ./config/app.properties.
+ * Konfigurasi global metadata aplikasi SPK dari classpath dan lingkungan.
  */
 public final class AppConfig {
 
-    private static final Logger LOG = LoggerFactory.getLogger(AppConfig.class);
-    private static final String DEFAULT_RESOURCE = "/config/app.properties";
-    private static final Path EXTERNAL_OVERRIDE = Paths.get("config", "app.properties");
-    private static final Properties PROPERTIES = new Properties();
-    private static boolean initialized = false;
+    private final Properties props = new Properties();
 
     private AppConfig() {
-    }
-
-    public static synchronized void load() {
-        if (initialized) {
-            return;
-        }
-        PROPERTIES.clear();
-        try (InputStream in = AppConfig.class.getResourceAsStream(DEFAULT_RESOURCE)) {
-            if (in != null) {
-                try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-                    PROPERTIES.load(reader);
-                }
+        try (InputStream is = AppConfig.class.getResourceAsStream("/config/app.properties")) {
+            if (is != null) {
+                props.load(is);
             }
         } catch (IOException ex) {
-            LOG.warn("Gagal memuat konfigurasi default {}", DEFAULT_RESOURCE, ex);
+            throw new IllegalStateException("Gagal memuat /config/app.properties", ex);
         }
+    }
 
-        if (Files.isRegularFile(EXTERNAL_OVERRIDE)) {
-            try (InputStream in = Files.newInputStream(EXTERNAL_OVERRIDE);
-                 InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-                PROPERTIES.load(reader);
-                LOG.info("Memuat konfigurasi override eksternal dari {}", EXTERNAL_OVERRIDE);
-            } catch (IOException ex) {
-                LOG.warn("Gagal memuat override konfigurasi {}", EXTERNAL_OVERRIDE, ex);
-            }
+    public static AppConfig load() {
+        return new AppConfig();
+    }
+
+    public String getAppName() {
+        return props.getProperty("app.name", "SPK Evaluasi Kepuasan Layanan Hotel");
+    }
+
+    public String getAppVersion() {
+        return props.getProperty("app.version", "1.0.0");
+    }
+
+    public String getHotelName() {
+        return props.getProperty("hotel.name", "Hotel Grand Whiz Poins Simatupang");
+    }
+
+    public String getHotelAddress() {
+        return props.getProperty(
+                "hotel.address",
+                "Jl. R.A. Kartini No. 1, Lebak Bulus, Cilandak, Jakarta Selatan 12440");
+    }
+
+    public Path getReportDirectory() {
+        return Path.of(props.getProperty("report.dir", "./reports")).toAbsolutePath().normalize();
+    }
+
+    public String getLogoClasspath() {
+        return props.getProperty("logo.classpath", "/images/Logo.png");
+    }
+
+    public Path getDbConfigPath() {
+        String custom = System.getProperty("spk.db.config");
+        if (custom != null && !custom.isBlank()) {
+            return Path.of(custom).toAbsolutePath().normalize();
         }
-        initialized = true;
-    }
-
-    public static String get(String key) {
-        if (!initialized) {
-            load();
+        Path configured = Path.of(props.getProperty("db.config.path", "./config/db.properties"));
+        if (Files.isRegularFile(configured)) {
+            return configured.toAbsolutePath().normalize();
         }
-        return PROPERTIES.getProperty(key, "");
-    }
-
-    public static String get(String key, String defaultValue) {
-        if (!initialized) {
-            load();
+        Path subProgram = Path.of("./program/config/db.properties");
+        if (Files.isRegularFile(subProgram)) {
+            return subProgram.toAbsolutePath().normalize();
         }
-        return PROPERTIES.getProperty(key, defaultValue);
-    }
-
-    public static Path getDbPath() {
-        return Paths.get(get("db.path", "./data/spk_grandwhiz.db"));
-    }
-
-    public static Path getReportsDir() {
-        return Paths.get(get("reports.dir", "./reports"));
-    }
-
-    public static Path getBackupDir() {
-        return Paths.get(get("backup.dir", "./backups"));
-    }
-
-    public static void ensureRuntimeDirectories() {
-        try {
-            Path dbParent = getDbPath().toAbsolutePath().normalize().getParent();
-            if (dbParent != null) {
-                Files.createDirectories(dbParent);
-            }
-            Files.createDirectories(getReportsDir());
-            Files.createDirectories(getBackupDir());
-            Files.createDirectories(Paths.get("logs"));
-        } catch (IOException ex) {
-            throw new IllegalStateException("Gagal menyiapkan direktori runtime aplikasi", ex);
-        }
+        return configured.toAbsolutePath().normalize();
     }
 }

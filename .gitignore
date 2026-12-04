@@ -4,11 +4,12 @@ dist/
 dependency-reduced-pom.xml
 *.class
 
-# Runtime data, logs, reports, & backups
+# Runtime data, logs, reports, & local secrets
 data/
 logs/
 reports/
 backups/
+config/db.properties
 *.log
 
 # Local documentation
