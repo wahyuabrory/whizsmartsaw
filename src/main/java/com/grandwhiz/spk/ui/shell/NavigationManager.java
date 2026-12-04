@@ -1,121 +1,80 @@
 package com.grandwhiz.spk.ui.shell;
 
-import com.grandwhiz.spk.model.EvaluationPeriod;
-import com.grandwhiz.spk.model.User;
+import com.grandwhiz.spk.app.MainApp;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.auth.LoginPanel;
-import com.grandwhiz.spk.ui.component.AboutPanel;
-import com.grandwhiz.spk.ui.component.ModalBorder;
 import com.grandwhiz.spk.ui.panel.DashboardPanel;
-import com.grandwhiz.spk.util.SessionContext;
-import java.awt.Color;
-import java.util.List;
+import com.grandwhiz.spk.util.AppEventBus;
 import javax.swing.JFrame;
-import raven.modal.Drawer;
+import javax.swing.SwingUtilities;
 import raven.modal.ModalDialog;
-import raven.modal.option.Option;
 
 /**
- * Pengelola navigasi halaman utama, sesi login/logout, dan dialog global.
+ * Pengelola transisi navigasi antar-screen (Login <-> MainShellPanel) dengan sidebar permanen.
  */
 public final class NavigationManager {
 
-    private static JFrame mainFrame;
-    private static MainShellPanel mainShellPanel;
-    private static LoginPanel loginPanel;
-    private static BaseForm currentForm;
+    private static MainApp mainFrame;
+    private static MainShellPanel mainShell;
 
     private NavigationManager() {
     }
 
-    public static void install(JFrame frame) {
+    public static void install(MainApp frame) {
         mainFrame = frame;
-        logout();
-    }
-
-    public static void showForm(BaseForm form) {
-        if (form != currentForm) {
-            currentForm = form;
-            form.formCheck();
-            form.formOpen();
-            getMainShellPanel().setForm(form);
-        }
-    }
-
-    public static void navigateTo(Class<? extends BaseForm> formClass) {
-        Drawer.setSelectedItemClass(formClass);
-        showForm(FormRegistry.getForm(formClass));
-    }
-
-    public static void login(User user) {
-        SessionContext.setCurrentUser(user);
-        if (ServiceRegistry.isInitialized()) {
-            EvaluationPeriod active = ServiceRegistry.get().evaluationService().getActivePeriod()
-                    .orElseGet(() -> {
-                        List<EvaluationPeriod> all = ServiceRegistry.get().evaluationService().listAllPeriods();
-                        return all.isEmpty() ? null : all.get(0);
-                    });
-            SessionContext.setActivePeriod(active);
-        }
-        currentForm = null;
-        FormRegistry.clear();
-
-        Drawer.installDrawer(mainFrame, new AppDrawerBuilder());
-        Drawer.setVisible(true);
-
-        MainShellPanel shell = getMainShellPanel();
-        shell.refreshUserContext();
-        shell.refreshPeriods();
-
-        mainFrame.getContentPane().removeAll();
-        mainFrame.getContentPane().add(shell);
-        Drawer.setSelectedItemClass(DashboardPanel.class);
-        mainFrame.repaint();
-        mainFrame.revalidate();
-    }
-
-    public static void logout() {
-        if (ServiceRegistry.isInitialized()) {
-            ServiceRegistry.get().authService().logout();
-        } else {
-            SessionContext.clear();
-        }
-        currentForm = null;
-        FormRegistry.clear();
-
-        Drawer.installDrawer(mainFrame, new AppDrawerBuilder());
-        Drawer.setVisible(false);
-
-        mainFrame.getContentPane().removeAll();
-        LoginPanel login = getLoginPanel();
-        login.formCheck();
-        login.formOpen();
-        mainFrame.getContentPane().add(login);
-        mainFrame.repaint();
-        mainFrame.revalidate();
     }
 
     public static JFrame getMainFrame() {
         return mainFrame;
     }
 
-    public static void showAbout() {
-        Option option = ModalDialog.createOption();
-        option.setBackground(Color.BLACK);
-        ModalDialog.showModal(mainFrame, new ModalBorder(new AboutPanel(), "Tentang Aplikasi"), option);
+    public static void showLogin() {
+        if (mainFrame == null) {
+            return;
+        }
+        FormRegistry.clear();
+        if (mainShell != null) {
+            mainShell.disposeShell();
+            mainShell = null;
+        }
+        LoginPanel loginPanel = new LoginPanel();
+        mainFrame.setContentPane(loginPanel);
+        mainFrame.revalidate();
+        mainFrame.repaint();
+        SwingUtilities.invokeLater(loginPanel::focusUsername);
     }
 
-    private static MainShellPanel getMainShellPanel() {
-        if (mainShellPanel == null) {
-            mainShellPanel = new MainShellPanel();
+    public static void showMainShell() {
+        if (mainFrame == null) {
+            return;
         }
-        return mainShellPanel;
+        mainShell = new MainShellPanel();
+        mainShell.initializeSessionView();
+        mainFrame.setContentPane(mainShell);
+        mainFrame.revalidate();
+        mainFrame.repaint();
+        showForm(DashboardPanel.class);
     }
 
-    private static LoginPanel getLoginPanel() {
-        if (loginPanel == null) {
-            loginPanel = new LoginPanel();
+    public static void showForm(Class<? extends BaseForm> formClass) {
+        if (mainShell == null || formClass == null) {
+            return;
         }
-        return loginPanel;
+        BaseForm form = FormRegistry.getForm(formClass);
+        mainShell.setContentForm(form);
+    }
+
+    public static void refreshPeriodsAndSelect(long periodId) {
+        if (mainShell != null) {
+            mainShell.reloadPeriodsCombo();
+            mainShell.selectPeriodInCombo(periodId);
+        }
+    }
+
+    public static void performLogout() {
+        ModalDialog.closeAllModal();
+        ServiceRegistry.getInstance().getAuthService().logout();
+        AppEventBus.clearAll();
+        showLogin();
     }
 }

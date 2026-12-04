@@ -4,7 +4,6 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.grandwhiz.spk.config.AppConfig;
 import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.model.EvaluationPeriod;
-import com.grandwhiz.spk.model.Role;
 import com.grandwhiz.spk.model.User;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
@@ -12,205 +11,229 @@ import com.grandwhiz.spk.util.AppEventBus;
 import com.grandwhiz.spk.util.AppEventBus.EventType;
 import com.grandwhiz.spk.util.SessionContext;
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.awt.Dimension;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
-import javax.swing.DefaultListCellRenderer;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JSeparator;
-import javax.swing.JToolBar;
 import javax.swing.Timer;
 import net.miginfocom.swing.MigLayout;
-import raven.modal.Drawer;
 
 /**
- * Kerangka utama jendela pasca-login (Header, Main Content, & Status Footer) bergaya whizps-dss.
+ * Shell utama pasca-login sesuai wireframe Gambar 4.11-4.16:
+ * sidebar permanen #01305C di sisi kiri (dapat diciutkan via tombol menu),
+ * top toolbar bebas tabrakan kontrol jendela, konten utama #F4F6F9, serta footer status & jam.
  */
 public class MainShellPanel extends JPanel {
 
-    private static final SimpleDateFormat CLOCK_FORMAT = new SimpleDateFormat("dd-MM-yyyy HH:mm:ss");
+    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss 'WIB'");
 
-    private JPanel mainPanel;
-    private JComboBox<EvaluationPeriod> cbxActivePeriod;
-    private JLabel lbUserBadge;
-    private boolean suppressPeriodEvents = false;
+    private final SidebarPanel sidebarPanel = new SidebarPanel();
+    private final JComboBox<EvaluationPeriod> periodCombo = new JComboBox<>();
+    private final JLabel lbUserBadge = new JLabel();
+    private final JPanel bodyContainer = new JPanel(new BorderLayout());
+    private final JLabel lbDbStatus = new JLabel();
+    private final JLabel lbClock = new JLabel();
+    private final Timer clockTimer;
+
+    private BaseForm activeForm;
+    private boolean updatingPeriodCombo;
 
     public MainShellPanel() {
-        init();
-        AppEventBus.subscribe(EventType.PERIOD_CHANGED, event -> refreshPeriods());
-        AppEventBus.subscribe(EventType.CALCULATION_UPDATED, event -> refreshPeriods());
+        setLayout(new BorderLayout());
+        setBackground(ThemePalette.CANVAS);
+
+        add(sidebarPanel, BorderLayout.WEST);
+
+        JPanel rightArea = new JPanel(new BorderLayout());
+        rightArea.setMinimumSize(new Dimension(0, 0));
+        rightArea.setBackground(ThemePalette.CANVAS);
+        rightArea.add(createTopToolbar(), BorderLayout.NORTH);
+        bodyContainer.setBackground(ThemePalette.CANVAS);
+        bodyContainer.setMinimumSize(new Dimension(0, 0));
+        rightArea.add(bodyContainer, BorderLayout.CENTER);
+        rightArea.add(createFooterBar(), BorderLayout.SOUTH);
+        add(rightArea, BorderLayout.CENTER);
+
+        AppEventBus.subscribe(EventType.PERIOD_CHANGED, e -> reloadPeriodsCombo());
+        AppEventBus.subscribe(EventType.USERS_UPDATED, e -> updateUserBadge());
+
+        clockTimer = new Timer(1000, e -> updateClock());
+        clockTimer.start();
     }
 
-    private void init() {
-        setLayout(new MigLayout("fillx, wrap, insets 0, gap 0", "[fill]", "[][fill, grow][][]"));
-        add(createHeader());
-        add(createMain());
-        add(new JSeparator(), "height 2!");
-        add(createFooter());
-        refreshUserContext();
-    }
+    private JPanel createTopToolbar() {
+        JPanel top = new JPanel(new MigLayout("fillx, insets 8 14 8 16", "[pref!]10[pref!]6[0, 180:280:380, grow][pref!]", "[center]"));
+        top.setMinimumSize(new Dimension(0, 0));
+        top.setBackground(ThemePalette.SURFACE);
+        top.setPreferredSize(new Dimension(0, 52));
+        top.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemePalette.BORDER));
 
-    private JPanel createHeader() {
-        JPanel panel = new JPanel(new MigLayout("insets 4 12 4 18", "[]push[][]", "36!"));
+        JButton btnToggle = new JButton(SvgIconUtil.navy("menu.svg", 18));
+        btnToggle.setToolTipText("Ciutkan / Lebarkan Menu Samping");
+        btnToggle.putClientProperty(FlatClientProperties.STYLE,
+                "arc:8;background:#F8FAFC;borderColor:#CBD5E1;borderWidth:1;margin:6,8,6,8");
+        btnToggle.addActionListener(e -> sidebarPanel.toggleCollapsed());
 
-        JToolBar toolbar = new JToolBar();
-        toolbar.setFloatable(false);
-        JButton buttonDrawer = new JButton(SvgIconUtil.icon("menu.svg", 0.85f));
-        buttonDrawer.setToolTipText("Buka / Kecilkan Menu");
-        buttonDrawer.addActionListener(e -> {
-            if (Drawer.isOpen()) {
-                Drawer.showDrawer();
-            } else {
-                Drawer.toggleMenuOpenMode();
-            }
-        });
-        toolbar.add(buttonDrawer);
-
-        JPanel periodPanel = new JPanel(new MigLayout("insets 0, gapx 6", "[][240!]", "[]"));
-        periodPanel.setOpaque(false);
         JLabel lbPeriod = new JLabel("Periode:");
-        lbPeriod.putClientProperty(FlatClientProperties.STYLE, "font:bold 12;foreground:@secondaryColor");
-        cbxActivePeriod = new JComboBox<>();
-        cbxActivePeriod.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(
-                    JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                if (value instanceof EvaluationPeriod period) {
-                    setText(period.getDisplayLabel() + (period.isActive() ? " (Aktif)" : ""));
-                } else {
-                    setText("Belum ada periode evaluasi");
-                }
-                return this;
-            }
-        });
-        cbxActivePeriod.addActionListener(e -> {
-            if (suppressPeriodEvents) {
+        lbPeriod.setForeground(ThemePalette.TEXT_SECONDARY);
+        lbPeriod.putClientProperty(FlatClientProperties.STYLE, "font:bold 13");
+
+        periodCombo.setMinimumSize(new Dimension(0, 34));
+        periodCombo.setPreferredSize(new Dimension(300, 34));
+        periodCombo.putClientProperty(FlatClientProperties.STYLE, "arc:8;font:13");
+        periodCombo.addActionListener(e -> {
+            if (updatingPeriodCombo) {
                 return;
             }
-            Object selected = cbxActivePeriod.getSelectedItem();
+            Object selected = periodCombo.getSelectedItem();
             if (selected instanceof EvaluationPeriod period) {
-                EvaluationPeriod current = SessionContext.getActivePeriod();
-                if (current == null || current.getId() != period.getId()) {
-                    SessionContext.setActivePeriod(period);
-                    AppEventBus.publish(EventType.PERIOD_CHANGED);
+                SessionContext.setActivePeriod(period);
+                if (activeForm != null) {
+                    activeForm.formOpen();
                 }
             }
         });
-        periodPanel.add(lbPeriod);
-        periodPanel.add(cbxActivePeriod, "h 30!");
 
-        lbUserBadge = new JLabel();
+        lbUserBadge.setIcon(SvgIconUtil.navy("user_profile.svg", 15));
+        lbUserBadge.setIconTextGap(8);
+        lbUserBadge.setForeground(ThemePalette.ACCENT_NAVY);
+        lbUserBadge.setOpaque(true);
+        lbUserBadge.setBackground(ThemePalette.BLUE_SUBTLE_BG);
         lbUserBadge.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
+        lbUserBadge.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true),
+                BorderFactory.createEmptyBorder(6, 14, 6, 14)));
 
-        panel.add(toolbar);
-        panel.add(periodPanel, "gapx 12");
-        panel.add(lbUserBadge);
-        return panel;
+        top.add(btnToggle);
+        top.add(lbPeriod);
+        top.add(periodCombo, "wmin 0, growx");
+        top.add(lbUserBadge, "wmin 0, align right");
+        return top;
     }
 
-    private JPanel createMain() {
-        mainPanel = new JPanel(new BorderLayout());
-        mainPanel.setBackground(ThemePalette.CANVAS);
-        return mainPanel;
+    private JPanel createFooterBar() {
+        JPanel footer = new JPanel(new MigLayout("fillx, insets 6 16 6 16", "[pref!][0, grow, center][pref!, right]", "[center]"));
+        footer.setMinimumSize(new Dimension(0, 0));
+        footer.setBackground(ThemePalette.SURFACE);
+        footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, ThemePalette.BORDER));
+
+        AppConfig cfg = ServiceRegistry.getInstance().getAppConfig();
+        JLabel lbApp = new JLabel("SPK Evaluasi Layanan Hotel v" + cfg.getAppVersion());
+        lbApp.setForeground(ThemePalette.TEXT_SECONDARY);
+        lbApp.putClientProperty(FlatClientProperties.STYLE, "font:11");
+
+        lbDbStatus.setIcon(SvgIconUtil.muted("database.svg", 13));
+        lbDbStatus.setIconTextGap(6);
+        lbDbStatus.setForeground(ThemePalette.TEXT_SECONDARY);
+        lbDbStatus.putClientProperty(FlatClientProperties.STYLE, "font:11");
+        lbDbStatus.setText(ServiceRegistry.getInstance().getDatabaseConfig().getConnectionSummary());
+
+        lbClock.setForeground(ThemePalette.TEXT_SECONDARY);
+        lbClock.putClientProperty(FlatClientProperties.STYLE, "font:11");
+        updateClock();
+
+        footer.add(lbApp, "wmin 0");
+        footer.add(lbDbStatus, "wmin 0");
+        footer.add(lbClock, "wmin 0");
+        return footer;
     }
 
-    private JPanel createFooter() {
-        JPanel panel = new JPanel(new MigLayout("insets 2 14 2 14, al trailing center, gapx 10, height 30!", "[]push[][][]", "fill"));
+    public void initializeSessionView() {
+        updateUserBadge();
+        reloadPeriodsCombo();
+        updateDbStatus();
+    }
 
-        JLabel lbAppVersion = new JLabel(
-                AppConfig.get("app.name", "Sistem Pendukung Keputusan")
-                        + " — " + AppConfig.get("app.subtitle", "Metode SMART & SAW")
-                        + " v" + AppConfig.get("app.version", "1.0.0"));
-        lbAppVersion.putClientProperty(FlatClientProperties.STYLE, "foreground:$Label.disabledForeground");
-        lbAppVersion.setIcon(SvgIconUtil.uiColoredIcon("app.svg", 0.65f, "Label.disabledForeground"));
-
-        String javaVendor = System.getProperty("java.vendor", "");
-        if ("Oracle Corporation".equals(javaVendor)) {
-            javaVendor = "";
+    public void setContentForm(BaseForm form) {
+        if (form != null) {
+            sidebarPanel.setActiveFormClass(form.getClass());
         }
-        String javaLabel = String.format("Running on: Java %s v%s", javaVendor, System.getProperty("java.version", "").trim());
-        JLabel lbJava = new JLabel(javaLabel);
-        lbJava.putClientProperty(FlatClientProperties.STYLE, "foreground:$Label.disabledForeground");
-        lbJava.setIcon(SvgIconUtil.uiColoredIcon("java.svg", 0.65f, "Label.disabledForeground"));
-
-        JLabel lbDate = new JLabel(CLOCK_FORMAT.format(new Date()));
-        lbDate.putClientProperty(FlatClientProperties.STYLE, "foreground:$Label.disabledForeground");
-        Timer timer = new Timer(1000, e -> lbDate.setText(CLOCK_FORMAT.format(new Date())));
-        timer.start();
-
-        panel.add(lbAppVersion);
-        panel.add(lbJava);
-        panel.add(new JSeparator(JSeparator.VERTICAL));
-        panel.add(lbDate);
-        return panel;
+        if (activeForm == form && form != null) {
+            form.formOpen();
+            return;
+        }
+        activeForm = form;
+        bodyContainer.removeAll();
+        if (form != null) {
+            bodyContainer.add(form, BorderLayout.CENTER);
+            form.formOpen();
+        }
+        bodyContainer.revalidate();
+        bodyContainer.repaint();
     }
 
-    public final void refreshUserContext() {
+    public void reloadPeriodsCombo() {
+        updatingPeriodCombo = true;
+        try {
+            List<EvaluationPeriod> periods = ServiceRegistry.getInstance().getEvaluationService().listAllPeriods();
+            EvaluationPeriod current = SessionContext.getActivePeriod();
+            periodCombo.removeAllItems();
+            EvaluationPeriod match = null;
+            for (EvaluationPeriod p : periods) {
+                periodCombo.addItem(p);
+                if (current != null && p.id() == current.id()) {
+                    match = p;
+                }
+            }
+            if (match == null && !periods.isEmpty()) {
+                match = periods.getFirst();
+            }
+            if (match != null) {
+                periodCombo.setSelectedItem(match);
+                SessionContext.setActivePeriod(match);
+            }
+        } finally {
+            updatingPeriodCombo = false;
+        }
+    }
+
+    public void selectPeriodInCombo(long periodId) {
+        updatingPeriodCombo = true;
+        try {
+            for (int i = 0; i < periodCombo.getItemCount(); i++) {
+                EvaluationPeriod item = periodCombo.getItemAt(i);
+                if (item.id() == periodId) {
+                    periodCombo.setSelectedIndex(i);
+                    SessionContext.setActivePeriod(item);
+                    break;
+                }
+            }
+        } finally {
+            updatingPeriodCombo = false;
+        }
+        if (activeForm != null) {
+            activeForm.formOpen();
+        }
+    }
+
+    public void updateUserBadge() {
         User user = SessionContext.getCurrentUser();
         if (user == null) {
-            lbUserBadge.setText("");
-            return;
-        }
-        String roleCode = user.getRole() != null ? user.getRole().getCode() : Role.MANAJER.getCode();
-        lbUserBadge.setText(user.getFullName() + " [" + roleCode + "]");
-        lbUserBadge.setForeground(user.getRole() == Role.ADMIN ? ThemePalette.ACCENT_NAVY : ThemePalette.RANK_GOOD_FG);
-    }
-
-    public final void refreshPeriods() {
-        if (!ServiceRegistry.isInitialized()) {
-            return;
-        }
-        suppressPeriodEvents = true;
-        try {
-            List<EvaluationPeriod> periods = ServiceRegistry.get().evaluationService().listAllPeriods();
-            cbxActivePeriod.removeAllItems();
-            if (periods.isEmpty()) {
-                cbxActivePeriod.addItem(null);
-                SessionContext.setActivePeriod(null);
-                return;
-            }
-            for (EvaluationPeriod period : periods) {
-                cbxActivePeriod.addItem(period);
-            }
-
-            EvaluationPeriod target = SessionContext.getActivePeriod();
-            int selectedIdx = -1;
-            if (target != null) {
-                for (int i = 0; i < periods.size(); i++) {
-                    if (periods.get(i).getId() == target.getId()) {
-                        selectedIdx = i;
-                        break;
-                    }
-                }
-            }
-            if (selectedIdx < 0) {
-                for (int i = 0; i < periods.size(); i++) {
-                    if (periods.get(i).isActive()) {
-                        selectedIdx = i;
-                        break;
-                    }
-                }
-            }
-            if (selectedIdx < 0) {
-                selectedIdx = 0;
-            }
-            cbxActivePeriod.setSelectedIndex(selectedIdx);
-            SessionContext.setActivePeriod(periods.get(selectedIdx));
-        } finally {
-            suppressPeriodEvents = false;
+            lbUserBadge.setText("-");
+        } else {
+            lbUserBadge.setText(user.fullName() + " | " + user.getRoleLabel());
         }
     }
 
-    public void setForm(BaseForm form) {
-        mainPanel.removeAll();
-        mainPanel.add(form, BorderLayout.CENTER);
-        mainPanel.repaint();
-        mainPanel.revalidate();
+    private void updateDbStatus() {
+        boolean ok = ServiceRegistry.getInstance().getDatabaseConfig().testConnection();
+        String summary = ServiceRegistry.getInstance().getDatabaseConfig().getConnectionSummary();
+        lbDbStatus.setText((ok ? "Terhubung " : "Terputus ") + summary);
+    }
+
+    private void updateClock() {
+        lbClock.setText(LocalDateTime.now().format(CLOCK_FMT));
+    }
+
+    public void disposeShell() {
+        clockTimer.stop();
+        if (activeForm != null) {
+            activeForm.formDispose();
+        }
     }
 }

@@ -1,76 +1,72 @@
 package com.grandwhiz.spk.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.model.User;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.ModalBorder;
+import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.shell.NavigationManager;
 import com.grandwhiz.spk.util.AppException;
-import java.awt.Color;
+import java.awt.Dimension;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import net.miginfocom.swing.MigLayout;
 import raven.modal.ModalDialog;
-import raven.modal.Toast;
-import raven.modal.option.Option;
 
 /**
- * Dialog reset kata sandi pengguna oleh ADMIN.
+ * Dialog reset kata sandi akun oleh Admin.
  */
 public class ResetPasswordDialog extends JPanel {
 
     private final User targetUser;
-    private JPasswordField txtNewPassword;
-    private JPasswordField txtConfirmPassword;
+    private final JPasswordField txtNewPassword = new JPasswordField();
+    private final JPasswordField txtConfirmPassword = new JPasswordField();
 
     public static void showDialog(User targetUser) {
         ResetPasswordDialog content = new ResetPasswordDialog(targetUser);
-        Option option = ModalDialog.createOption();
-        option.setBackground(Color.BLACK);
-        ModalDialog.showModal(NavigationManager.getMainFrame(),
-                new ModalBorder(content, "Reset Kata Sandi: " + targetUser.getUsername()), option);
+        ModalDialog.showModal(
+                NavigationManager.getMainFrame(),
+                new ModalBorder(content, "Reset Kata Sandi: " + targetUser.username(), ModalBorder.DEFAULT_OPTION, null),
+                AlertUtils.defaultOption());
     }
 
     private ResetPasswordDialog(User targetUser) {
         this.targetUser = targetUser;
-        init();
-    }
+        setBackground(ThemePalette.SURFACE);
+        setLayout(new MigLayout("fillx, wrap, insets 10 28 14 28, width 410", "[fill]", "[]8[]6[]10[]6[]16[]"));
 
-    private void init() {
-        setLayout(new MigLayout("fillx, wrap, insets 8 30 14 30, width 420", "[fill]", "[]8[]6[]10[]6[]16[]"));
-
-        JLabel lbInfo = new JLabel("Masukkan kata sandi baru untuk akun " + targetUser.getFullName() + ":");
-        JLabel lbNew = new JLabel("Kata Sandi Baru (min. 6 karakter)");
-        txtNewPassword = new JPasswordField();
         txtNewPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton:true;showCapsLock:true");
-
-        JLabel lbConfirm = new JLabel("Konfirmasi Kata Sandi Baru");
-        txtConfirmPassword = new JPasswordField();
+        txtNewPassword.setPreferredSize(new Dimension(0, 34));
         txtConfirmPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton:true;showCapsLock:true");
+        txtConfirmPassword.setPreferredSize(new Dimension(0, 34));
 
-        JPanel actions = new JPanel(new MigLayout("insets 0", "push[][]"));
+        JPanel actions = new JPanel(new MigLayout("insets 0", "[grow][pref!]8[pref!]", "[]"));
         actions.setOpaque(false);
-
-        JButton btnCancel = new JButton("Batal");
+        JButton btnCancel = new JButton("Batal", SvgIconUtil.navy("cancel.svg", 14));
+        btnCancel.putClientProperty(FlatClientProperties.STYLE,
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
         btnCancel.addActionListener(e -> ModalDialog.closeAllModal());
 
-        JButton btnSave = new JButton("Reset Kata Sandi");
-        btnSave.putClientProperty(FlatClientProperties.STYLE, "background:@accentColor;foreground:rgb(255,255,255);font:bold 12");
+        JButton btnSave = new JButton("Reset Kata Sandi", SvgIconUtil.white("save_white.svg", 14));
+        btnSave.putClientProperty(FlatClientProperties.STYLE,
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
         btnSave.addActionListener(e -> save());
         FormInputUtil.bindEnterKey(this::save, txtNewPassword, txtConfirmPassword);
 
-        actions.add(btnCancel, "h 34!");
-        actions.add(btnSave, "h 34!");
+        actions.add(new JLabel(), "growx");
+        actions.add(btnCancel);
+        actions.add(btnSave);
 
-        add(lbInfo);
-        add(lbNew);
-        add(txtNewPassword, "h 34!");
-        add(lbConfirm);
-        add(txtConfirmPassword, "h 34!");
+        add(new JLabel("Masukkan kata sandi baru untuk akun " + targetUser.fullName() + ":"));
+        add(new JLabel("Kata Sandi Baru (min. 6 karakter)"));
+        add(txtNewPassword);
+        add(new JLabel("Konfirmasi Kata Sandi Baru"));
+        add(txtConfirmPassword);
         add(actions, "growx");
     }
 
@@ -78,17 +74,16 @@ public class ResetPasswordDialog extends JPanel {
         String newPass = new String(txtNewPassword.getPassword());
         String confirmPass = new String(txtConfirmPassword.getPassword());
         if (!newPass.equals(confirmPass)) {
-            Toast.show(this, Toast.Type.WARNING, "Konfirmasi kata sandi tidak cocok.", AlertUtils.getOptionAlert());
+            AlertUtils.toastError(this, "Konfirmasi kata sandi tidak cocok.");
             return;
         }
         try {
-            ServiceRegistry.get().userService().resetPassword(targetUser.getId(), newPass);
+            ServiceRegistry.getInstance().getUserService().resetPassword(targetUser.id(), newPass);
             ModalDialog.closeAllModal();
-            Toast.show(NavigationManager.getMainFrame(), Toast.Type.SUCCESS,
-                    "Kata sandi akun '" + targetUser.getUsername() + "' berhasil direset.",
-                    AlertUtils.getOptionAlert());
+            AlertUtils.toastSuccess(NavigationManager.getMainFrame(),
+                    "Kata sandi akun '" + targetUser.username() + "' berhasil direset.");
         } catch (AppException ex) {
-            Toast.show(this, Toast.Type.ERROR, ex.getMessage(), AlertUtils.getOptionAlert());
+            AlertUtils.toastError(this, ex.getMessage());
         }
     }
 }

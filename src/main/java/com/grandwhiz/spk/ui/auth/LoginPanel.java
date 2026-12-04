@@ -1,193 +1,224 @@
 package com.grandwhiz.spk.ui.auth;
 
 import com.formdev.flatlaf.FlatClientProperties;
-import com.grandwhiz.spk.config.AppConfig;
-import com.grandwhiz.spk.model.User;
+import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.AppResources;
-import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
-import com.grandwhiz.spk.ui.shell.BaseForm;
 import com.grandwhiz.spk.ui.shell.NavigationManager;
-import com.grandwhiz.spk.util.AppException;
-import java.awt.event.KeyAdapter;
+import com.grandwhiz.spk.util.ValidationException;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Image;
+import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.net.URL;
+import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
+import javax.swing.SwingConstants;
+import javax.swing.SwingWorker;
 import net.miginfocom.swing.MigLayout;
-import raven.extras.AvatarIcon;
-import raven.modal.Toast;
 
 /**
- * Layar autentikasi split-card bergaya whizps-dss (tanpa tautan registrasi publik).
+ * Layar 1 sesuai wireframe Gambar 4.10: Split Card putih-biru terpusat.
  */
-public class LoginPanel extends BaseForm {
+public class LoginPanel extends JPanel {
 
-    private JTextField txtUsername;
-    private JPasswordField txtPassword;
-    private JButton btnLogin;
+    private final JTextField txtUsername = new JTextField();
+    private final JPasswordField txtPassword = new JPasswordField();
+    private final JLabel lbAlertBox = new JLabel();
+    private final JLabel lbCapsLock = new JLabel("Peringatan: Caps Lock aktif");
+    private final JButton btnLogin = new JButton("Login");
 
     public LoginPanel() {
-        init();
-        registerEnterKeyListeners();
+        setLayout(new MigLayout("fill, insets 24", "[center]", "[center]"));
+        setBackground(ThemePalette.CANVAS);
+
+        JPanel card = new JPanel(new MigLayout("fill, insets 0, gap 0", "[440!][420!]", "[470!]"));
+        card.setBackground(ThemePalette.SURFACE);
+        card.putClientProperty(FlatClientProperties.STYLE, "arc:12;background:#FFFFFF");
+        card.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
+
+        card.add(buildLeftFormPanel(), "grow");
+        card.add(buildRightBrandPanel(), "grow");
+        add(card);
+
+        installKeyboardHooks();
     }
 
-    @Override
-    public void formOpen() {
-        resetForm();
-        SwingUtilities.invokeLater(() -> txtUsername.requestFocusInWindow());
+    private JPanel buildLeftFormPanel() {
+        JPanel left = new JPanel(new MigLayout("wrap, fillx, insets 36 36 28 36", "[grow]", "[]4[]16[]12[]6[]14[]6[]4[]18[]16[]"));
+        left.setBackground(ThemePalette.SURFACE);
+
+        JLabel lbTitle = new JLabel("Login", SwingConstants.CENTER);
+        lbTitle.setForeground(ThemePalette.TEXT_PRIMARY);
+        lbTitle.putClientProperty(FlatClientProperties.STYLE, "font:bold 24");
+
+        JLabel lbSubtitle = new JLabel("Sistem Pendukung Keputusan Evaluasi Layanan Hotel", SwingConstants.CENTER);
+        lbSubtitle.setForeground(ThemePalette.TEXT_SECONDARY);
+        lbSubtitle.putClientProperty(FlatClientProperties.STYLE, "font:12");
+
+        lbAlertBox.setVisible(false);
+        lbAlertBox.setOpaque(true);
+        lbAlertBox.setBackground(ThemePalette.BLUE_SUBTLE_BG);
+        lbAlertBox.setForeground(ThemePalette.TEXT_PRIMARY);
+        lbAlertBox.setIcon(SvgIconUtil.navy("attention.svg", 16));
+        lbAlertBox.setIconTextGap(8);
+        lbAlertBox.putClientProperty(FlatClientProperties.STYLE, "font:12");
+        lbAlertBox.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 4, 1, 1, ThemePalette.ACCENT_NAVY),
+                BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+
+        JLabel lbUserLbl = new JLabel("Username");
+        lbUserLbl.setForeground(ThemePalette.TEXT_PRIMARY);
+        lbUserLbl.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
+
+        txtUsername.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Masukkan username...");
+        txtUsername.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, SvgIconUtil.muted("username.svg", 16));
+        txtUsername.setPreferredSize(new Dimension(0, 38));
+
+        JLabel lbPassLbl = new JLabel("Password");
+        lbPassLbl.setForeground(ThemePalette.TEXT_PRIMARY);
+        lbPassLbl.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
+
+        txtPassword.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Masukkan password...");
+        txtPassword.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, SvgIconUtil.muted("password.svg", 16));
+        txtPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton:true");
+        txtPassword.setPreferredSize(new Dimension(0, 38));
+
+        lbCapsLock.setVisible(false);
+        lbCapsLock.setForeground(ThemePalette.ACCENT_NAVY);
+        lbCapsLock.putClientProperty(FlatClientProperties.STYLE, "font:bold 11");
+
+        btnLogin.setPreferredSize(new Dimension(0, 40));
+        btnLogin.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btnLogin.putClientProperty(FlatClientProperties.STYLE,
+                "background:#01305C;foreground:#FFFFFF;font:bold 13;arc:8;borderWidth:0");
+        btnLogin.addActionListener(e -> performLogin());
+
+        JLabel lbHint = new JLabel("Menu otomatis menyesuaikan peran Admin atau Manajer.", SwingConstants.CENTER);
+        lbHint.setForeground(ThemePalette.TEXT_SECONDARY);
+        lbHint.putClientProperty(FlatClientProperties.STYLE, "font:11");
+        lbHint.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemePalette.BORDER),
+                BorderFactory.createEmptyBorder(12, 0, 0, 0)));
+
+        left.add(lbTitle, "growx");
+        left.add(lbSubtitle, "growx");
+        left.add(lbAlertBox, "growx, hidemode 3");
+        left.add(lbUserLbl, "growx");
+        left.add(txtUsername, "growx");
+        left.add(lbPassLbl, "growx");
+        left.add(txtPassword, "growx");
+        left.add(lbCapsLock, "growx, hidemode 3");
+        left.add(btnLogin, "growx");
+        left.add(lbHint, "growx, pushy, aligny bottom");
+        return left;
     }
 
-    private void init() {
-        setLayout(new MigLayout("fillx, insets 20", "[center]", "[center]"));
+    private JPanel buildRightBrandPanel() {
+        JPanel right = new JPanel(new MigLayout("wrap, fill, insets 32", "[grow, center]", "[push]18[]6[]14[]14[][push]"));
+        right.setBackground(ThemePalette.ACCENT_NAVY);
 
-        JPanel mainPanel = new JPanel(new MigLayout("insets 50", "[][]", "[fill][grow]"));
-        mainPanel.putClientProperty(FlatClientProperties.STYLE, "arc:20;background:@accentColor");
-        mainPanel.setOpaque(false);
-
-        JPanel panelForm = new JPanel(new MigLayout("wrap, insets 24", "fill, 220:260"));
-        panelForm.putClientProperty(FlatClientProperties.STYLE, "arc:20;background:rgb(255,255,255)");
-        panelForm.setOpaque(false);
-
-        JLabel lbTitleForm = new JLabel("Login", JLabel.CENTER);
-        lbTitleForm.putClientProperty(FlatClientProperties.STYLE, "foreground:@accentColor;font:bold +10");
-
-        JLabel lbDescription = new JLabel("Silakan masuk untuk mengakses dashboard", JLabel.CENTER);
-        lbDescription.putClientProperty(FlatClientProperties.STYLE, "foreground:@accentColor");
-
-        JLabel lbUsername = new JLabel("Username");
-        lbUsername.putClientProperty(FlatClientProperties.STYLE, "foreground:@accentColor");
-
-        txtUsername = new JTextField();
-        txtUsername.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Masukkan username");
-        txtUsername.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON,
-                SvgIconUtil.icon("username.svg", 20, 20));
-        txtUsername.putClientProperty(FlatClientProperties.STYLE, "arc:10");
-
-        JLabel lbPassword = new JLabel("Password");
-        lbPassword.putClientProperty(FlatClientProperties.STYLE, "foreground:@accentColor");
-
-        txtPassword = new JPasswordField();
-        txtPassword.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Masukkan kata sandi");
-        txtPassword.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON,
-                SvgIconUtil.icon("password.svg", 20, 20));
-        txtPassword.putClientProperty(FlatClientProperties.STYLE, ""
-                + "arc:10;"
-                + "showRevealButton:true;"
-                + "showCapsLock:true");
-
-        btnLogin = new JButton("Login");
-        btnLogin.putClientProperty(FlatClientProperties.STYLE, ""
-                + "foreground:rgb(255,255,255);"
-                + "background:@accentColor;"
-                + "arc:10;"
-                + "borderWidth:0;"
-                + "focusWidth:0;"
-                + "innerFocusWidth:0;"
-                + "font:bold 16");
-        btnLogin.addActionListener(e -> doLogin());
-
-        panelForm.add(lbTitleForm);
-        panelForm.add(lbDescription);
-        panelForm.add(lbUsername, "gapy 12");
-        panelForm.add(txtUsername, "hmin 34");
-        panelForm.add(lbPassword, "gapy 8");
-        panelForm.add(txtPassword, "hmin 34");
-        panelForm.add(btnLogin, "hmin 36, gapy 18");
-
-        JPanel panelLogo = new JPanel(new MigLayout("fill", "[center]", "[center]"));
-        panelLogo.setOpaque(false);
-
-        JLabel imageLogo = new JLabel();
-        URL whiteLogoUrl = getClass().getResource(AppResources.IMAGE_BASE + "Logo_White.png");
-        if (whiteLogoUrl != null) {
-            imageLogo.setIcon(new AvatarIcon(whiteLogoUrl, 210, 150, 0));
+        JLabel lbLogo = new JLabel();
+        URL logoUrl = LoginPanel.class.getResource(AppResources.IMG_LOGO_WHITE);
+        if (logoUrl != null) {
+            ImageIcon raw = new ImageIcon(logoUrl);
+            Image scaled = raw.getImage().getScaledInstance(170, -1, Image.SCALE_SMOOTH);
+            lbLogo.setIcon(new ImageIcon(scaled));
         }
 
-        JLabel lbTitleLogo = new JLabel(AppConfig.get("app.name", "Sistem Pendukung Keputusan"));
-        lbTitleLogo.putClientProperty(FlatClientProperties.STYLE, "foreground:rgb(255,255,255);font:bold +14 Roboto");
+        JLabel lbHeadline = new JLabel("SPK Evaluasi Layanan", SwingConstants.CENTER);
+        lbHeadline.setForeground(Color.WHITE);
+        lbHeadline.putClientProperty(FlatClientProperties.STYLE, "font:bold 20");
 
-        JLabel lbDetail = new JLabel(AppConfig.get("app.description", ""));
-        lbDetail.putClientProperty(FlatClientProperties.STYLE, "foreground:rgb(255,255,255);font:+10 Roboto");
+        JLabel lbHotel = new JLabel("Hotel Grand Whiz Poins Simatupang", SwingConstants.CENTER);
+        lbHotel.setForeground(ThemePalette.BLUE_SOFT_BG);
+        lbHotel.putClientProperty(FlatClientProperties.STYLE, "font:14");
 
-        JLabel lbMetode = new JLabel(AppConfig.get("app.subtitle", "Metode SMART & SAW"));
-        lbMetode.putClientProperty(FlatClientProperties.STYLE, "foreground:rgb(255,255,255);font:bold +10 Roboto");
+        JPanel divider = new JPanel();
+        divider.setPreferredSize(new Dimension(120, 2));
+        divider.setBackground(ThemePalette.BLUE_SOFT_BG);
 
-        JPanel group = new JPanel(new MigLayout("wrap", "300, center", "[]10[]5[]"));
-        group.setOpaque(false);
-        group.add(imageLogo);
-        group.add(lbTitleLogo);
-        group.add(lbDetail);
-        group.add(lbMetode);
+        JLabel lbMethod = new JLabel("Sistem Pendukung Keputusan Kepuasan Tamu", SwingConstants.CENTER);
+        lbMethod.setForeground(Color.WHITE);
+        lbMethod.putClientProperty(FlatClientProperties.STYLE, "font:bold 13");
 
-        panelLogo.add(group, "gapx 30");
-
-        mainPanel.add(panelForm);
-        mainPanel.add(panelLogo);
-        add(mainPanel);
+        right.add(lbLogo);
+        right.add(lbHeadline, "growx");
+        right.add(lbHotel, "growx");
+        right.add(divider, "w 120!, h 2!");
+        right.add(lbMethod, "growx");
+        return right;
     }
 
-    private void registerEnterKeyListeners() {
-        KeyAdapter enterAdapter = new KeyAdapter() {
+    private void installKeyboardHooks() {
+        txtUsername.addActionListener(e -> txtPassword.requestFocusInWindow());
+        txtPassword.addActionListener(e -> performLogin());
+        txtPassword.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override
-            public void keyPressed(KeyEvent e) {
-                if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-                    doLogin();
+            public void keyReleased(KeyEvent e) {
+                updateCapsLockState();
+            }
+        });
+    }
+
+    private void updateCapsLockState() {
+        try {
+            boolean caps = Toolkit.getDefaultToolkit().getLockingKeyState(KeyEvent.VK_CAPS_LOCK);
+            lbCapsLock.setVisible(caps);
+        } catch (UnsupportedOperationException ignored) {
+            lbCapsLock.setVisible(false);
+        }
+    }
+
+    public void focusUsername() {
+        txtUsername.requestFocusInWindow();
+    }
+
+    private void performLogin() {
+        lbAlertBox.setVisible(false);
+        btnLogin.setEnabled(false);
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+        String user = txtUsername.getText();
+        String pass = new String(txtPassword.getPassword());
+
+        new SwingWorker<Void, Void>() {
+            private Exception error;
+
+            @Override
+            protected Void doInBackground() {
+                try {
+                    ServiceRegistry.getInstance().getAuthService().login(user, pass);
+                } catch (Exception ex) {
+                    error = ex;
+                }
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                setCursor(Cursor.getDefaultCursor());
+                btnLogin.setEnabled(true);
+                if (error == null) {
+                    NavigationManager.showMainShell();
+                } else {
+                    String msg = (error instanceof ValidationException)
+                            ? error.getMessage()
+                            : "Terjadi gangguan autentikasi: " + error.getMessage();
+                    lbAlertBox.setText(msg);
+                    lbAlertBox.setVisible(true);
+                    txtPassword.selectAll();
+                    txtPassword.requestFocusInWindow();
                 }
             }
-        };
-        txtUsername.addKeyListener(enterAdapter);
-        txtPassword.addKeyListener(enterAdapter);
-    }
-
-    private boolean validateInput() {
-        String username = txtUsername.getText().trim();
-        String password = new String(txtPassword.getPassword()).trim();
-
-        txtUsername.putClientProperty(FlatClientProperties.OUTLINE, null);
-        txtPassword.putClientProperty(FlatClientProperties.OUTLINE, null);
-
-        if (username.isEmpty()) {
-            Toast.show(this, Toast.Type.INFO, "Silakan isi username terlebih dahulu", AlertUtils.getOptionAlert());
-            txtUsername.putClientProperty(FlatClientProperties.OUTLINE, FlatClientProperties.OUTLINE_ERROR);
-            txtUsername.requestFocusInWindow();
-            return false;
-        }
-        if (password.isEmpty()) {
-            Toast.show(this, Toast.Type.INFO, "Silakan isi kata sandi terlebih dahulu", AlertUtils.getOptionAlert());
-            txtPassword.putClientProperty(FlatClientProperties.OUTLINE, FlatClientProperties.OUTLINE_ERROR);
-            txtPassword.requestFocusInWindow();
-            return false;
-        }
-        return true;
-    }
-
-    private void doLogin() {
-        if (!validateInput()) {
-            return;
-        }
-        String username = txtUsername.getText().trim();
-        String password = new String(txtPassword.getPassword());
-
-        try {
-            User user = ServiceRegistry.get().authService().login(username, password);
-            NavigationManager.login(user);
-            resetForm();
-        } catch (AppException ex) {
-            Toast.show(this, Toast.Type.ERROR, ex.getMessage(), AlertUtils.getOptionAlert());
-            txtPassword.requestFocusInWindow();
-        }
-    }
-
-    private void resetForm() {
-        txtUsername.setText("");
-        txtPassword.setText("");
-        txtUsername.putClientProperty(FlatClientProperties.OUTLINE, null);
-        txtPassword.putClientProperty(FlatClientProperties.OUTLINE, null);
+        }.execute();
     }
 }

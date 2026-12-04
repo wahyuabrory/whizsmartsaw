@@ -11,104 +11,85 @@ import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.shell.BaseForm;
 import com.grandwhiz.spk.util.AppException;
 import com.grandwhiz.spk.util.SessionContext;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import net.miginfocom.swing.MigLayout;
-import raven.modal.Toast;
 
 /**
- * Halaman ubah kata sandi pribadi untuk pengguna ADMIN maupun MANAJER (F1).
+ * Halaman ubah kata sandi pribadi untuk peran Admin dan Manajer.
  */
 public class ChangePasswordPanel extends BaseForm {
 
-    private JLabel lbUserIdentity;
-    private JPasswordField txtOldPassword;
-    private JPasswordField txtNewPassword;
-    private JPasswordField txtConfirmPassword;
+    private final JLabel lbUserIdentity = new JLabel("-");
+    private final JPasswordField txtOldPassword = new JPasswordField();
+    private final JPasswordField txtNewPassword = new JPasswordField();
+    private final JPasswordField txtConfirmPassword = new JPasswordField();
 
     public ChangePasswordPanel() {
-        init();
-    }
-
-    @Override
-    public void formOpen() {
-        super.formOpen();
-        User current = SessionContext.getCurrentUser();
-        if (current != null) {
-            lbUserIdentity.setText(current.getFullName() + " (" + current.getUsername() + " — " + current.getRole().getCode() + ")");
-        }
-        clearFields();
-    }
-
-    private void init() {
         setBackground(ThemePalette.CANVAS);
-        setLayout(new MigLayout("fillx, wrap, insets 14 18 18 18", "[fill]", "[]16[grow]"));
+        setLayout(new MigLayout("fillx, wrap, insets 14 16 14 16", "[fill]", "[pref!]16[grow]"));
 
-        add(new PageHeaderPanel("password.svg", "Ubah Kata Sandi", "OTHER > Ubah Password"));
+        add(new PageHeaderPanel("Ubah Kata Sandi", "OTHER > Ubah Password", "password.svg"), "growx");
 
         JPanel formCard = new JPanel(new MigLayout("wrap, insets 24 28 24 28", "[420!,fill]", "[]14[]6[]12[]6[]12[]6[]18[]"));
-        formCard.putClientProperty(FlatClientProperties.STYLE, "arc:10;background:rgb(255,255,255)");
+        formCard.setBackground(ThemePalette.SURFACE);
+        formCard.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
+        formCard.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
 
-        lbUserIdentity = new JLabel("-");
         lbUserIdentity.setForeground(ThemePalette.ACCENT_NAVY);
         lbUserIdentity.putClientProperty(FlatClientProperties.STYLE, "font:bold 14");
 
-        JLabel lbOld = new JLabel("Kata Sandi Saat Ini");
-        txtOldPassword = new JPasswordField();
         txtOldPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton:true;showCapsLock:true");
-
-        JLabel lbNew = new JLabel("Kata Sandi Baru (min. 6 karakter)");
-        txtNewPassword = new JPasswordField();
         txtNewPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton:true;showCapsLock:true");
-
-        JLabel lbConfirm = new JLabel("Konfirmasi Kata Sandi Baru");
-        txtConfirmPassword = new JPasswordField();
         txtConfirmPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton:true;showCapsLock:true");
 
-        JButton btnSave = new JButton("Simpan Kata Sandi Baru", SvgIconUtil.icon("save_white.svg", 0.7f));
-        btnSave.putClientProperty(FlatClientProperties.STYLE, "background:@accentColor;foreground:rgb(255,255,255);font:bold 13");
+        JButton btnSave = new JButton("Simpan Kata Sandi Baru", SvgIconUtil.white("save_white.svg", 14));
+        btnSave.putClientProperty(FlatClientProperties.STYLE,
+                "background:#01305C;foreground:#FFFFFF;font:bold 13;arc:8;borderWidth:0");
         btnSave.addActionListener(e -> submit());
         FormInputUtil.bindEnterKey(this::submit, txtOldPassword, txtNewPassword, txtConfirmPassword);
 
         formCard.add(lbUserIdentity);
-        formCard.add(lbOld);
+        formCard.add(new JLabel("Kata Sandi Saat Ini"));
         formCard.add(txtOldPassword, "h 36!");
-        formCard.add(lbNew);
+        formCard.add(new JLabel("Kata Sandi Baru (min. 6 karakter)"));
         formCard.add(txtNewPassword, "h 36!");
-        formCard.add(lbConfirm);
+        formCard.add(new JLabel("Konfirmasi Kata Sandi Baru"));
         formCard.add(txtConfirmPassword, "h 36!");
         formCard.add(btnSave, "h 38!");
 
         JPanel centerWrapper = new JPanel(new MigLayout("fillx, insets 0", "[center]", "[]"));
         centerWrapper.setOpaque(false);
         centerWrapper.add(formCard);
-
         add(centerWrapper, "growx");
     }
 
-    private void submit() {
-        String oldPass = new String(txtOldPassword.getPassword());
-        String newPass = new String(txtNewPassword.getPassword());
-        String confirmPass = new String(txtConfirmPassword.getPassword());
-
-        if (!newPass.equals(confirmPass)) {
-            Toast.show(this, Toast.Type.WARNING, "Konfirmasi kata sandi baru tidak cocok.", AlertUtils.getOptionAlert());
-            return;
+    @Override
+    public void formOpen() {
+        User current = SessionContext.getCurrentUser();
+        if (current != null) {
+            lbUserIdentity.setText(current.fullName() + " (" + current.username() + " - " + current.getRoleLabel() + ")");
         }
-        try {
-            ServiceRegistry.get().userService().changeOwnPassword(oldPass, newPass);
-            clearFields();
-            Toast.show(this, Toast.Type.SUCCESS, "Kata sandi Anda berhasil diperbarui.", AlertUtils.getOptionAlert());
-        } catch (AppException ex) {
-            Toast.show(this, Toast.Type.ERROR, ex.getMessage(), AlertUtils.getOptionAlert());
-        }
-    }
-
-    private void clearFields() {
         txtOldPassword.setText("");
         txtNewPassword.setText("");
         txtConfirmPassword.setText("");
+    }
+
+    private void submit() {
+        try {
+            ServiceRegistry.getInstance().getAuthService().changeOwnPassword(
+                    new String(txtOldPassword.getPassword()),
+                    new String(txtNewPassword.getPassword()),
+                    new String(txtConfirmPassword.getPassword()));
+            AlertUtils.toastSuccess(this, "Kata sandi Anda berhasil diperbarui.");
+            txtOldPassword.setText("");
+            txtNewPassword.setText("");
+            txtConfirmPassword.setText("");
+        } catch (AppException ex) {
+            AlertUtils.toastError(this, ex.getMessage());
+        }
     }
 }

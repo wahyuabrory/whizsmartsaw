@@ -1,38 +1,35 @@
 package com.grandwhiz.spk.ui.component;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.grandwhiz.spk.config.ThemePalette;
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JSeparator;
 import net.miginfocom.swing.MigLayout;
 
 /**
- * Header halaman standar bergaya whizps-dss dengan ikon, judul, dan breadcrumb kanan.
+ * Header halaman standar di atas area kerja: ikon vektor + judul di kiri, breadcrumb di kanan.
  */
 public class PageHeaderPanel extends JPanel {
 
-    public PageHeaderPanel(String iconName, String title, String breadcrumb) {
-        setOpaque(false);
-        setLayout(new MigLayout("fillx, wrap, insets 0", "[fill]", "[]6[]"));
+    public PageHeaderPanel(String title, String breadcrumb, String iconName) {
+        setLayout(new MigLayout("fillx, insets 10 16 10 16", "[pref!][0, grow][pref!]", "[center]"));
+        setMinimumSize(new java.awt.Dimension(0, 0));
+        setBackground(ThemePalette.SURFACE);
+        putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
+        setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
 
-        JPanel card = new JPanel(new MigLayout("fillx, insets 8 14 8 14", "[]10[]push[]"));
-        card.putClientProperty(FlatClientProperties.STYLE, "arc:10;background:rgb(255,255,255)");
+        JLabel lbIcon = new JLabel(SvgIconUtil.navy(iconName, 20));
+        JLabel lbTitle = new JLabel(title);
+        lbTitle.setForeground(ThemePalette.ACCENT_NAVY);
+        lbTitle.putClientProperty(FlatClientProperties.STYLE, "font:bold 16");
 
-        JLabel iconLabel = new JLabel(SvgIconUtil.icon(iconName, 0.45f));
-        JLabel titleLabel = new JLabel(title);
-        titleLabel.putClientProperty(FlatClientProperties.STYLE, "font:bold 18;foreground:@accentColor");
+        JLabel lbCrumb = new JLabel(breadcrumb);
+        lbCrumb.setForeground(ThemePalette.TEXT_SECONDARY);
+        lbCrumb.putClientProperty(FlatClientProperties.STYLE, "font:12");
 
-        JLabel breadcrumbLabel = new JLabel(breadcrumb);
-        breadcrumbLabel.putClientProperty(FlatClientProperties.STYLE, "font:13;foreground:rgb(120,120,120)");
-
-        card.add(iconLabel);
-        card.add(titleLabel);
-        card.add(breadcrumbLabel);
-
-        JSeparator separator = new JSeparator();
-        separator.putClientProperty(FlatClientProperties.STYLE, "foreground:rgb(206,206,206)");
-
-        add(card);
-        add(separator);
+        add(lbIcon, "gapright 8");
+        add(lbTitle, "wmin 0, growx");
+        add(lbCrumb, "wmin 0, align right");
     }
 }

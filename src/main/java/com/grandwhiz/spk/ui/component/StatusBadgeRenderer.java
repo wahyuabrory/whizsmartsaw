@@ -5,6 +5,7 @@ import com.grandwhiz.spk.config.ThemePalette;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.GridBagLayout;
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
@@ -12,65 +13,66 @@ import javax.swing.SwingConstants;
 import javax.swing.table.TableCellRenderer;
 
 /**
- * Renderer sel JTable berbentuk pil badge berwarna semantik untuk status peringkat,
- * tipe kriteria, peran user, dan status aktif.
+ * Renderer badge status pada JTable menggunakan palet Putih-Biru-Netral + teks eksplisit (WCAG 1.4.1).
  */
 public class StatusBadgeRenderer extends JPanel implements TableCellRenderer {
 
-    private final JLabel badgeLabel = new JLabel();
+    private final JLabel badge = new JLabel();
 
     public StatusBadgeRenderer() {
         setLayout(new GridBagLayout());
         setOpaque(true);
-        badgeLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        badgeLabel.putClientProperty(FlatClientProperties.STYLE, "arc:12;font:bold 11;margin:3,10,3,10");
-        add(badgeLabel);
+        badge.setHorizontalAlignment(SwingConstants.CENTER);
+        badge.setOpaque(true);
+        add(badge);
     }
 
     @Override
     public Component getTableCellRendererComponent(
             JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-        String text = value != null ? value.toString() : "";
-        badgeLabel.setText(text);
+        String text = value == null ? "-" : value.toString().trim();
+        badge.setText(text);
 
-        Color fg = ThemePalette.TEXT_SECONDARY;
-        Color bg = new Color(241, 245, 249);
+        if (isSelected) {
+            setBackground(table.getSelectionBackground());
+        } else {
+            setBackground(row % 2 == 0 ? ThemePalette.SURFACE : ThemePalette.SURFACE_SUBTLE);
+        }
 
-        switch (text) {
-            case "Layanan Unggulan", "Aktif", "MANAJER" -> {
-                fg = ThemePalette.RANK_EXCELLENT_FG;
-                bg = ThemePalette.RANK_EXCELLENT_BG;
+        Color bg;
+        Color fg;
+        Color borderColor;
+        String norm = text.toUpperCase();
+        switch (norm) {
+            case "SANGAT BAIK", "FINAL", "AKTIF", "LENGKAP", "VALID" -> {
+                bg = ThemePalette.ACCENT_NAVY;
+                fg = Color.WHITE;
+                borderColor = ThemePalette.ACCENT_NAVY;
             }
-            case "Performa Baik", "BENEFIT" -> {
-                fg = ThemePalette.RANK_GOOD_FG;
-                bg = ThemePalette.RANK_GOOD_BG;
-            }
-            case "Perlu Pemantauan", "COST" -> {
-                fg = ThemePalette.RANK_MONITOR_FG;
-                bg = ThemePalette.RANK_MONITOR_BG;
-            }
-            case "Prioritas Utama Perbaikan" -> {
-                fg = ThemePalette.RANK_PRIORITY_FG;
-                bg = ThemePalette.RANK_PRIORITY_BG;
-            }
-            case "ADMIN" -> {
+            case "BAIK", "BENEFIT", "ADMIN", "DRAFT" -> {
+                bg = ThemePalette.BLUE_SOFT_BG;
                 fg = ThemePalette.ACCENT_NAVY;
-                bg = new Color(224, 231, 255);
+                borderColor = ThemePalette.BLUE_SOFT_BG;
             }
-            case "Nonaktif" -> {
-                fg = ThemePalette.TEXT_SECONDARY;
-                bg = new Color(241, 245, 249);
+            case "CUKUP", "MANAJER", "MANAGER" -> {
+                bg = ThemePalette.SURFACE_NEUTRAL;
+                fg = ThemePalette.TEXT_PRIMARY;
+                borderColor = ThemePalette.BORDER_STRONG;
             }
             default -> {
-                // Gunakan warna default netral
+                // Kurang, Sangat Kurang, Nonaktif, Belum Lengkap, Galat -> border tegas putih-biru-netral
+                bg = ThemePalette.SURFACE;
+                fg = ThemePalette.TEXT_PRIMARY;
+                borderColor = ThemePalette.BORDER_PRIORITY;
             }
         }
 
-        badgeLabel.setForeground(fg);
-        badgeLabel.setBackground(bg);
-        badgeLabel.setOpaque(true);
-
-        setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+        badge.setBackground(bg);
+        badge.setForeground(fg);
+        badge.putClientProperty(FlatClientProperties.STYLE, "font:bold 11");
+        badge.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(borderColor, 1, true),
+                BorderFactory.createEmptyBorder(3, 14, 3, 14)));
         return this;
     }
 }

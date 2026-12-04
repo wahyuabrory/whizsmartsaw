@@ -1,15 +1,17 @@
 package com.grandwhiz.spk.ui.dialog;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.model.Role;
 import com.grandwhiz.spk.model.User;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.ModalBorder;
+import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.shell.NavigationManager;
 import com.grandwhiz.spk.util.AppException;
-import java.awt.Color;
+import java.awt.Dimension;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -19,111 +21,109 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import net.miginfocom.swing.MigLayout;
 import raven.modal.ModalDialog;
-import raven.modal.Toast;
-import raven.modal.option.Option;
 
 /**
- * Dialog tambah / ubah akun pengguna oleh ADMIN.
+ * Dialog Tambah / Ubah akun pengguna oleh Admin.
  */
 public class UserDialog extends JPanel {
 
     private final User editing;
     private final Runnable onSaved;
 
-    private JTextField txtUsername;
-    private JTextField txtFullName;
-    private JComboBox<Role> cbxRole;
+    private final JTextField txtUsername = new JTextField();
+    private final JTextField txtFullName = new JTextField();
+    private final JComboBox<Role> cbxRole = new JComboBox<>(Role.values());
     private JPasswordField txtPassword;
     private JCheckBox chkActive;
 
     public static void showDialog(User editing, Runnable onSaved) {
         UserDialog content = new UserDialog(editing, onSaved);
-        Option option = ModalDialog.createOption();
-        option.setBackground(Color.BLACK);
-        String title = editing == null ? "Tambah Akun Pengguna" : "Ubah Pengguna: " + editing.getUsername();
-        ModalDialog.showModal(NavigationManager.getMainFrame(), new ModalBorder(content, title), option);
+        String title = editing == null ? "Tambah Akun Pengguna" : "Ubah Pengguna: " + editing.username();
+        ModalDialog.showModal(
+                NavigationManager.getMainFrame(),
+                new ModalBorder(content, title, ModalBorder.DEFAULT_OPTION, null),
+                AlertUtils.defaultOption());
     }
 
     private UserDialog(User editing, Runnable onSaved) {
         this.editing = editing;
         this.onSaved = onSaved;
-        init();
-    }
+        setBackground(ThemePalette.SURFACE);
+        setLayout(new MigLayout("fillx, wrap, insets 10 28 14 28, width 430", "[fill]", "[]6[]10[]6[]10[]6[]10[]14[]"));
 
-    private void init() {
-        setLayout(new MigLayout("fillx, wrap, insets 8 30 14 30, width 440", "[fill]", "[]6[]10[]6[]10[]6[]10[]14[]"));
-
-        JLabel lbUsername = new JLabel("Username");
-        txtUsername = new JTextField();
         txtUsername.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Minimal 3 karakter, tanpa spasi");
+        txtUsername.setPreferredSize(new Dimension(0, 34));
+        txtFullName.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Contoh: Operations Manager Hotel");
+        txtFullName.setPreferredSize(new Dimension(0, 34));
+        cbxRole.setPreferredSize(new Dimension(0, 34));
 
-        JLabel lbFullName = new JLabel("Nama Lengkap");
-        txtFullName = new JTextField();
-        txtFullName.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Contoh: Duty Manager Hotel");
-
-        JLabel lbRole = new JLabel("Peran (Role)");
-        cbxRole = new JComboBox<>(Role.values());
-
-        add(lbUsername);
-        add(txtUsername, "h 34!");
-        add(lbFullName);
-        add(txtFullName, "h 34!");
-        add(lbRole);
-        add(cbxRole, "h 34!");
+        add(new JLabel("Username"));
+        add(txtUsername);
+        add(new JLabel("Nama Lengkap"));
+        add(txtFullName);
+        add(new JLabel("Peran (Role)"));
+        add(cbxRole);
 
         if (editing == null) {
-            JLabel lbPass = new JLabel("Kata Sandi Awal (min. 6 karakter)");
             txtPassword = new JPasswordField();
             txtPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton:true;showCapsLock:true");
-            add(lbPass);
-            add(txtPassword, "h 34!");
+            txtPassword.setPreferredSize(new Dimension(0, 34));
+            add(new JLabel("Kata Sandi Awal (min. 6 karakter)"));
+            add(txtPassword);
         } else {
-            txtUsername.setText(editing.getUsername());
+            txtUsername.setText(editing.username());
             txtUsername.setEditable(false);
-            txtFullName.setText(editing.getFullName());
-            cbxRole.setSelectedItem(editing.getRole());
-
+            txtFullName.setText(editing.fullName());
+            cbxRole.setSelectedItem(editing.role());
             chkActive = new JCheckBox("Akun aktif (dapat masuk ke aplikasi)");
-            chkActive.setSelected(editing.isActive());
+            chkActive.setSelected(editing.active());
+            chkActive.setOpaque(false);
             add(chkActive);
         }
 
-        JPanel actions = new JPanel(new MigLayout("insets 0", "push[][]"));
+        JPanel actions = new JPanel(new MigLayout("insets 0", "[grow][pref!]8[pref!]", "[]"));
         actions.setOpaque(false);
-        JButton btnCancel = new JButton("Batal");
+        JButton btnCancel = new JButton("Batal", SvgIconUtil.navy("cancel.svg", 14));
+        btnCancel.putClientProperty(FlatClientProperties.STYLE,
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
         btnCancel.addActionListener(e -> ModalDialog.closeAllModal());
 
-        JButton btnSave = new JButton("Simpan");
-        btnSave.putClientProperty(FlatClientProperties.STYLE, "background:@accentColor;foreground:rgb(255,255,255);font:bold 12");
+        JButton btnSave = new JButton("Simpan", SvgIconUtil.white("save_white.svg", 14));
+        btnSave.putClientProperty(FlatClientProperties.STYLE,
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
         btnSave.addActionListener(e -> save());
         FormInputUtil.bindEnterKey(this::save, txtUsername, txtFullName, txtPassword);
 
-        actions.add(btnCancel, "h 34!");
-        actions.add(btnSave, "h 34!");
+        actions.add(new JLabel(), "growx");
+        actions.add(btnCancel);
+        actions.add(btnSave);
         add(actions, "growx");
     }
 
     private void save() {
-        String username = txtUsername.getText().trim();
-        String fullName = txtFullName.getText().trim();
-        Role role = (Role) cbxRole.getSelectedItem();
-
         try {
-            var userService = ServiceRegistry.get().userService();
+            Role role = (Role) cbxRole.getSelectedItem();
             if (editing == null) {
-                String password = new String(txtPassword.getPassword());
-                userService.createUser(username, fullName, password, role);
+                ServiceRegistry.getInstance().getUserService().createUser(
+                        txtUsername.getText(),
+                        txtFullName.getText(),
+                        new String(txtPassword.getPassword()),
+                        role);
+                AlertUtils.toastSuccess(NavigationManager.getMainFrame(), "Pengguna baru berhasil dibuat.");
             } else {
-                userService.updateUser(editing.getId(), fullName, role, chkActive.isSelected());
+                ServiceRegistry.getInstance().getUserService().updateUser(
+                        editing.id(),
+                        txtFullName.getText(),
+                        role,
+                        chkActive.isSelected());
+                AlertUtils.toastSuccess(NavigationManager.getMainFrame(), "Data pengguna berhasil diperbarui.");
             }
             ModalDialog.closeAllModal();
             if (onSaved != null) {
                 onSaved.run();
             }
-            Toast.show(NavigationManager.getMainFrame(), Toast.Type.SUCCESS,
-                    "Data akun pengguna berhasil disimpan.", AlertUtils.getOptionAlert());
         } catch (AppException ex) {
-            Toast.show(this, Toast.Type.ERROR, ex.getMessage(), AlertUtils.getOptionAlert());
+            AlertUtils.toastError(this, ex.getMessage());
         }
     }
 }

@@ -81,57 +81,42 @@ public class MessageModal extends ModalBorder {
     @Override
     protected JButton createButtonOption(Option option) {
         JButton button = super.createButtonOption(option);
-        String[] colors = getColorKey(type);
         if (button.isDefaultButton()) {
-            button.setIcon(new FlatSVGIcon(AppResources.ICON_BASE + "check.svg", 0.4f));
+            button.setIcon(SvgIconUtil.white("check.svg", 14));
             button.putClientProperty(FlatClientProperties.STYLE, "" +
-                    "arc:10;" +
-                    "margin:3,15,3,15;" +
+                    "arc:8;" +
+                    "margin:4,16,4,16;" +
                     "borderWidth:0;" +
-                    "focusWidth:0;" +
-                    "innerFocusWidth:0;" +
-                    "default.borderWidth:0;" +
-                    "[light]background:@accentColor;" +
-                    "[light]foreground:rgb(255,255,255);" +
-                    "[dark]background:" + colors[1] + ";");
+                    "focusWidth:2;" +
+                    "background:@accentColor;" +
+                    "foreground:#FFFFFF;");
         } else {
-            button.setIcon(new FlatSVGIcon(AppResources.ICON_BASE + "cancel.svg", 0.4f));
+            button.setIcon(SvgIconUtil.navy("cancel.svg", 14));
             button.putClientProperty(FlatClientProperties.STYLE, "" +
-                    "arc:10;" +
-                    "margin:3,15,3,15;" +
+                    "arc:8;" +
+                    "margin:4,16,4,16;" +
                     "borderWidth:1;" +
-                    "focusWidth:0;" +
-                    "innerFocusWidth:1;" +
-                    "background:null;" +
-                    "[light]borderColor:@accentColor;" +
-                    "[dark]borderColor:" + colors[1] + ";" +
-                    "[light]focusedBorderColor:@accentColor;" +
-                    "[dark]focusedBorderColor:" + colors[1] + ";" +
-                    "[light]focusColor:rgb(65, 92, 122);" +
-                    "[dark]focusColor:" + colors[1] + ";" +
-                    "[light]hoverBorderColor:@accentColor;" +
-                    "[dark]hoverBorderColor:" + colors[1] + ";" +
-                    "[light]foreground:@accentColor;" +
-                    "[dark]foreground:" + colors[1] + ";");
+                    "focusWidth:2;" +
+                    "background:#FFFFFF;" +
+                    "borderColor:@accentColor;" +
+                    "focusedBorderColor:#1D4ED8;" +
+                    "hoverBorderColor:@accentColor;" +
+                    "foreground:@accentColor;");
         }
         return button;
     }
 
     protected Icon createIcon(Type type) {
-        ToastPanel.ThemesData data = Toast.getThemesData().get(asToastType(type));
-        FlatSVGIcon icon = new FlatSVGIcon(data.getIcon(), 0.7f);
-        FlatSVGIcon.ColorFilter colorFilter = new FlatSVGIcon.ColorFilter();
-        colorFilter.add(Color.decode("#969696"), Color.decode(data.getColors()[0]), Color.decode(data.getColors()[1]));
-        icon.setColorFilter(colorFilter);
-        return icon;
+        String iconName = switch (type) {
+            case SUCCESS -> "ok.svg";
+            case WARNING, ERROR -> "attention.svg";
+            default -> "about.svg";
+        };
+        return SvgIconUtil.navy(iconName, 24);
     }
 
     protected String[] getColorKey(Type type) {
-        if (type == Type.DEFAULT) {
-            return new String[]{"$Component.accentColor", "$Component.accentColor"};
-        }
-        ToastPanel.ThemesData data = Toast.getThemesData().get(asToastType(type));
-        return data.getColors();
+        return new String[]{"$Component.accentColor", "$Component.accentColor"};
     }
 
     private Toast.Type asToastType(Type type) {
