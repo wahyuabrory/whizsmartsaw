@@ -2,17 +2,20 @@ package com.grandwhiz.spk.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.grandwhiz.spk.model.Criterion;
-import com.grandwhiz.spk.model.CriterionType;
-import com.grandwhiz.spk.model.EvaluationScore;
-import com.grandwhiz.spk.model.ServiceAlternative;
-import com.grandwhiz.spk.model.SmartSawCalculationOutput;
-import com.grandwhiz.spk.service.SmartSawCalculatorService;
+import com.grandwhiz.spk.config.ThemePalette;
+import com.grandwhiz.spk.model.PeriodWeight;
+import com.grandwhiz.spk.model.SawCalculationRun;
+import com.grandwhiz.spk.model.ServqualCriterion;
+import com.grandwhiz.spk.model.SmartSawOutput;
+import com.grandwhiz.spk.model.UnitRawAggregate;
+import com.grandwhiz.spk.service.SmartSawCalculator;
 import com.grandwhiz.spk.ui.component.ServiceScoreChartPanel;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
+import java.awt.Color;
 import java.awt.Component;
-import java.util.ArrayList;
+import java.time.Instant;
 import java.util.List;
 import javax.swing.JTable;
 import org.jfree.chart.JFreeChart;
@@ -21,63 +24,50 @@ import org.junit.jupiter.api.Test;
 class UiComponentsSmokeTest {
 
     @Test
-    void chartPanelGeneratesSortedHorizontalBarChart() {
-        List<Criterion> criteria = List.of(
-                new Criterion(1, "C1", "Tangibles", "", CriterionType.BENEFIT, 25, 0.25, true),
-                new Criterion(2, "C2", "Reliability", "", CriterionType.BENEFIT, 30, 0.30, true),
-                new Criterion(3, "C3", "Responsiveness", "", CriterionType.BENEFIT, 20, 0.20, true),
-                new Criterion(4, "C4", "Assurance", "", CriterionType.BENEFIT, 15, 0.15, true),
-                new Criterion(5, "C5", "Empathy", "", CriterionType.BENEFIT, 10, 0.10, true));
+    void chartPanelGeneratesSortedWhiteBlueHorizontalBarChart() {
+        List<ServqualCriterion> criteria = List.of(
+                new ServqualCriterion(1, "C1", "Tangibles", "BENEFIT", ""),
+                new ServqualCriterion(2, "C2", "Reliability", "BENEFIT", ""),
+                new ServqualCriterion(3, "C3", "Responsiveness", "BENEFIT", ""),
+                new ServqualCriterion(4, "C4", "Assurance", "BENEFIT", ""),
+                new ServqualCriterion(5, "C5", "Empathy", "BENEFIT", ""));
 
-        List<ServiceAlternative> alts = List.of(
-                new ServiceAlternative(1, "A1", "Front Office", "", true),
-                new ServiceAlternative(2, "A2", "Housekeeping", "", true),
-                new ServiceAlternative(3, "A3", "Restoran", "", true),
-                new ServiceAlternative(4, "A4", "Room Service", "", true),
-                new ServiceAlternative(5, "A5", "Rekreasi", "", true),
-                new ServiceAlternative(6, "A6", "Banquet", "", true));
+        List<UnitRawAggregate> units = List.of(
+                new UnitRawAggregate(1, "A1", "Front Office", 50, 4.22, 4.20, 4.18, 4.36, 4.40),
+                new UnitRawAggregate(2, "A2", "Housekeeping", 50, 3.66, 3.78, 3.80, 4.02, 3.80),
+                new UnitRawAggregate(3, "A3", "Restoran", 50, 4.10, 4.36, 3.92, 4.24, 4.20),
+                new UnitRawAggregate(4, "A4", "Room Service", 50, 3.42, 3.34, 3.02, 3.50, 3.50),
+                new UnitRawAggregate(5, "A5", "Rekreasi", 50, 3.56, 3.60, 3.80, 3.96, 3.84),
+                new UnitRawAggregate(6, "A6", "Banquet", 50, 3.82, 4.18, 3.90, 4.28, 4.26));
 
-        double[][] matrix = {
-                {4.50, 4.40, 4.60, 4.50, 4.20},
-                {4.80, 4.70, 4.40, 4.60, 4.50},
-                {4.20, 4.10, 4.00, 4.30, 4.10},
-                {3.80, 3.50, 3.20, 3.90, 3.60},
-                {4.00, 3.90, 3.80, 4.00, 3.90},
-                {4.40, 4.30, 4.20, 4.40, 4.30}
-        };
-        List<EvaluationScore> scores = new ArrayList<>();
-        for (int i = 0; i < alts.size(); i++) {
-            for (int j = 0; j < criteria.size(); j++) {
-                scores.add(new EvaluationScore(0, 1, alts.get(i).getId(), criteria.get(j).getId(), matrix[i][j], 20));
-            }
-        }
+        SmartSawCalculator calc = new SmartSawCalculator();
+        List<PeriodWeight> weights = calc.normalizeWeights(1L, criteria, new int[]{80, 95, 85, 75, 65});
+        SmartSawOutput out = calc.calculate(units, weights,
+                new SawCalculationRun(1L, 1L, 1L, "Admin", Instant.now(), true, "Test"));
 
-        SmartSawCalculationOutput output = new SmartSawCalculatorService().calculate(criteria, alts, scores);
-        JFreeChart chart = ServiceScoreChartPanel.createChart(output);
+        JFreeChart chart = ServiceScoreChartPanel.createChart(out);
         assertNotNull(chart);
         assertEquals(6, chart.getCategoryPlot().getDataset().getColumnCount());
-        assertEquals("#1 A2 - Housekeeping", chart.getCategoryPlot().getDataset().getColumnKey(0));
+        assertEquals("#1 A1 - Front Office", chart.getCategoryPlot().getDataset().getColumnKey(0));
         assertEquals("#6 A4 - Room Service", chart.getCategoryPlot().getDataset().getColumnKey(5));
+
+        Color barTop = (Color) chart.getCategoryPlot().getRenderer().getItemPaint(0, 0);
+        Color barBottom = (Color) chart.getCategoryPlot().getRenderer().getItemPaint(0, 5);
+        assertEquals(ThemePalette.ACCENT_NAVY, barTop);
+        assertEquals(ThemePalette.BLUE_PRIORITY, barBottom);
+        assertTrue(barTop.getBlue() >= barTop.getRed());
     }
 
     @Test
-    void statusBadgeRendererRendersAllSemanticStatuses() {
+    void statusBadgeRendererRendersWhiteBlueBadgesCleanly() {
         StatusBadgeRenderer renderer = new StatusBadgeRenderer();
-        JTable dummyTable = new JTable();
+        JTable dummy = new JTable();
         String[] statuses = {
-                "Layanan Unggulan",
-                "Performa Baik",
-                "Perlu Pemantauan",
-                "Prioritas Utama Perbaikan",
-                "BENEFIT",
-                "COST",
-                "ADMIN",
-                "MANAJER",
-                "Aktif",
-                "Nonaktif"
+            "Sangat Baik", "Baik", "Cukup", "Kurang", "Sangat Kurang",
+            "FINAL", "DRAFT", "BENEFIT", "Admin", "Manajer", "Aktif", "Nonaktif"
         };
         for (String s : statuses) {
-            Component comp = renderer.getTableCellRendererComponent(dummyTable, s, false, false, 0, 0);
+            Component comp = renderer.getTableCellRendererComponent(dummy, s, false, false, 0, 0);
             assertNotNull(comp);
         }
     }
