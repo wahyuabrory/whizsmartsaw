@@ -1,8 +1,8 @@
 package com.grandwhiz.spk.service;
 
-import com.grandwhiz.spk.dao.UserDao;
 import com.grandwhiz.spk.model.Role;
 import com.grandwhiz.spk.model.User;
+import com.grandwhiz.spk.repository.UserRepository;
 import com.grandwhiz.spk.util.AppEventBus;
 import com.grandwhiz.spk.util.AppEventBus.EventType;
 import com.grandwhiz.spk.util.SessionContext;
@@ -12,152 +12,108 @@ import java.util.Objects;
 import org.mindrot.jbcrypt.BCrypt;
 
 /**
- * Layanan manajemen akun pengguna (ADMIN) dan perubahan kata sandi mandiri.
+ * Layanan manajemen akun pengguna (khusus peran Admin).
  */
 public class UserService {
 
-    private static final int MIN_PASSWORD_LENGTH = 6;
-    private static final int BCRYPT_COST = 10;
+    private final UserRepository userRepository;
 
-    private final UserDao userDao;
-
-    public UserService(UserDao userDao) {
-        this.userDao = Objects.requireNonNull(userDao, "UserDao tidak boleh null");
+    public UserService(UserRepository userRepository) {
+        this.userRepository = Objects.requireNonNull(userRepository, "UserRepository tidak boleh null");
     }
 
     public List<User> listAllUsers() {
         AuthorizationGuard.requireAdmin();
-        return userDao.findAll();
+        return userRepository.findAll();
     }
 
     public User createUser(String username, String fullName, String rawPassword, Role role) {
         AuthorizationGuard.requireAdmin();
-
-        String cleanUsername = validateUsername(username);
-        String cleanFullName = validateFullName(fullName);
-        validatePasswordStrength(rawPassword);
+        String normUser = validateUsername(username);
+        String normName = validateFullName(fullName);
+        if (rawPassword == null || rawPassword.length() < 6) {
+            throw new ValidationException("Password pengguna minimal 6 karakter.");
+        }
         if (role == null) {
             throw new ValidationException("Peran pengguna wajib dipilih.");
         }
-
-        if (userDao.findByUsername(cleanUsername).isPresent()) {
-            throw new ValidationException("Username '" + cleanUsername + "' sudah digunakan.");
+        if (userRepository.findByUsername(normUser).isPresent()) {
+            throw new ValidationException("Username '" + normUser + "' sudah terdaftar.");
         }
 
-        User user = new User();
-        user.setUsername(cleanUsername);
-        user.setFullName(cleanFullName);
-        user.setPasswordHash(BCrypt.hashpw(rawPassword, BCrypt.gensalt(BCRYPT_COST)));
-        user.setRole(role);
-        user.setActive(true);
-
-        User saved = userDao.insert(user);
+        String hash = BCrypt.hashpw(rawPassword, BCrypt.gensalt(10));
+        User created = userRepository.insert(normUser, hash, normName, role, true);
         AppEventBus.publish(EventType.USERS_UPDATED);
-        return saved;
+        return created;
     }
 
-    public void updateUser(long userId, String fullName, Role role, boolean active) {
-        User currentAdmin = AuthorizationGuard.requireAdmin();
-
-        String cleanFullName = validateFullName(fullName);
+    public User updateUser(long userId, String fullName, Role role, boolean active) {
+        User actor = AuthorizationGuard.requireAdmin();
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new ValidationException("Pengguna tidak ditemukan."));
+        String normName = validateFullName(fullName);
         if (role == null) {
             throw new ValidationException("Peran pengguna wajib dipilih.");
         }
-
-        User target = userDao.findById(userId)
-                .orElseThrow(() -> new ValidationException("Akun pengguna tidak ditemukan."));
-
-        if (target.getId() == currentAdmin.getId() && !active) {
-            throw new ValidationException("Anda tidak dapat menonaktifkan akun yang sedang dipakai masuk.");
+        if (!active && target.id() == actor.id()) {
+            throw new ValidationException("Anda tidak dapat menonaktifkan akun yang sedang digunakan.");
         }
-        if (target.getRole() == Role.ADMIN && target.isActive()
-                && (role != Role.ADMIN || !active)
-                && userDao.countActiveAdmins() <= 1) {
-            throw new ValidationException("Minimal satu akun ADMIN aktif harus tetap tersedia.");
+        boolean demotingOrDeactivatingAdmin = target.role() == Role.ADMIN
+                && target.active()
+                && (role != Role.ADMIN || !active);
+        if (demotingOrDeactivatingAdmin && userRepository.countActiveAdmins() <= 1) {
+            throw new ValidationException("Minimal satu akun Admin aktif harus dipertahankan di sistem.");
         }
 
-        target.setFullName(cleanFullName);
-        target.setRole(role);
-        target.setActive(active);
-        userDao.update(target);
-
-        if (target.getId() == currentAdmin.getId()) {
-            SessionContext.setCurrentUser(userDao.findById(target.getId()).orElse(target));
+        User updated = userRepository.updateProfile(userId, normName, role, active);
+        if (actor.id() == updated.id()) {
+            SessionContext.setCurrentUser(updated);
         }
         AppEventBus.publish(EventType.USERS_UPDATED);
+        return updated;
     }
 
     public void resetPassword(long userId, String newPassword) {
         AuthorizationGuard.requireAdmin();
-        validatePasswordStrength(newPassword);
-
-        userDao.findById(userId)
-                .orElseThrow(() -> new ValidationException("Akun pengguna tidak ditemukan."));
-
-        String newHash = BCrypt.hashpw(newPassword, BCrypt.gensalt(BCRYPT_COST));
-        userDao.updatePasswordHash(userId, newHash);
-    }
-
-    public void setUserActive(long userId, boolean active) {
-        User currentAdmin = AuthorizationGuard.requireAdmin();
-        User target = userDao.findById(userId)
-                .orElseThrow(() -> new ValidationException("Akun pengguna tidak ditemukan."));
-
-        if (!active && target.getId() == currentAdmin.getId()) {
-            throw new ValidationException("Anda tidak dapat menonaktifkan akun yang sedang dipakai masuk.");
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new ValidationException("Password baru minimal 6 karakter.");
         }
-        if (!active && target.getRole() == Role.ADMIN && target.isActive() && userDao.countActiveAdmins() <= 1) {
-            throw new ValidationException("Minimal satu akun ADMIN aktif harus tetap tersedia.");
-        }
-
-        userDao.setActive(userId, active);
+        userRepository.findById(userId)
+                .orElseThrow(() -> new ValidationException("Pengguna tidak ditemukan."));
+        String hash = BCrypt.hashpw(newPassword, BCrypt.gensalt(10));
+        userRepository.updatePasswordHash(userId, hash);
         AppEventBus.publish(EventType.USERS_UPDATED);
     }
 
-    public void changeOwnPassword(String oldPassword, String newPassword) {
-        User current = AuthorizationGuard.requireAuthenticated();
-        if (oldPassword == null || oldPassword.isBlank()) {
-            throw new ValidationException("Kata sandi lama wajib diisi.");
+    public void setUserActive(long userId, boolean active) {
+        User actor = AuthorizationGuard.requireAdmin();
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new ValidationException("Pengguna tidak ditemukan."));
+        if (!active && target.id() == actor.id()) {
+            throw new ValidationException("Anda tidak dapat menonaktifkan akun yang sedang digunakan.");
         }
-        validatePasswordStrength(newPassword);
-        if (oldPassword.equals(newPassword)) {
-            throw new ValidationException("Kata sandi baru harus berbeda dari kata sandi lama.");
+        if (!active && target.role() == Role.ADMIN && target.active() && userRepository.countActiveAdmins() <= 1) {
+            throw new ValidationException("Minimal satu akun Admin aktif harus dipertahankan di sistem.");
         }
-
-        User fresh = userDao.findById(current.getId())
-                .orElseThrow(() -> new ValidationException("Akun pengguna tidak ditemukan."));
-
-        if (!BCrypt.checkpw(oldPassword, fresh.getPasswordHash())) {
-            throw new ValidationException("Kata sandi lama tidak sesuai.");
-        }
-
-        String newHash = BCrypt.hashpw(newPassword, BCrypt.gensalt(BCRYPT_COST));
-        userDao.updatePasswordHash(fresh.getId(), newHash);
-        fresh.setPasswordHash(newHash);
-        SessionContext.setCurrentUser(fresh);
+        userRepository.setActive(userId, active);
+        AppEventBus.publish(EventType.USERS_UPDATED);
     }
 
-    private String validateUsername(String username) {
+    private static String validateUsername(String username) {
         if (username == null || username.isBlank()) {
             throw new ValidationException("Username wajib diisi.");
         }
-        String trimmed = username.trim();
-        if (trimmed.length() < 3 || trimmed.contains(" ")) {
-            throw new ValidationException("Username minimal 3 karakter dan tidak boleh mengandung spasi.");
+        String trimmed = username.trim().toLowerCase();
+        if (!trimmed.matches("[a-z0-9._-]{3,40}")) {
+            throw new ValidationException("Username harus 3-40 karakter huruf kecil, angka, titik, atau garis bawah.");
         }
         return trimmed;
     }
 
-    private String validateFullName(String fullName) {
+    private static String validateFullName(String fullName) {
         if (fullName == null || fullName.isBlank()) {
             throw new ValidationException("Nama lengkap wajib diisi.");
         }
         return fullName.trim();
-    }
-
-    private void validatePasswordStrength(String password) {
-        if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
-            throw new ValidationException("Kata sandi minimal terdiri dari " + MIN_PASSWORD_LENGTH + " karakter.");
-        }
     }
 }

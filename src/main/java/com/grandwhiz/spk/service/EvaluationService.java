@@ -1,26 +1,30 @@
 package com.grandwhiz.spk.service;
 
-import com.grandwhiz.spk.config.DatabaseManager;
-import com.grandwhiz.spk.dao.CalculationResultDao;
-import com.grandwhiz.spk.dao.CriterionDao;
-import com.grandwhiz.spk.dao.EvaluationPeriodDao;
-import com.grandwhiz.spk.dao.EvaluationScoreDao;
-import com.grandwhiz.spk.dao.ServiceAlternativeDao;
-import com.grandwhiz.spk.model.CalculationResult;
-import com.grandwhiz.spk.model.Criterion;
 import com.grandwhiz.spk.model.EvaluationPeriod;
-import com.grandwhiz.spk.model.EvaluationScore;
-import com.grandwhiz.spk.model.ServiceAlternative;
-import com.grandwhiz.spk.model.SmartSawCalculationOutput;
-import com.grandwhiz.spk.model.SmartSawCalculationOutput.RankedAlternativeRow;
+import com.grandwhiz.spk.model.ImportPreviewResult;
+import com.grandwhiz.spk.model.PeriodComparisonRow;
+import com.grandwhiz.spk.model.PeriodStatus;
+import com.grandwhiz.spk.model.PeriodWeight;
+import com.grandwhiz.spk.model.SawCalculationDetail;
+import com.grandwhiz.spk.model.SawCalculationRun;
+import com.grandwhiz.spk.model.ServiceUnit;
+import com.grandwhiz.spk.model.ServqualCriterion;
+import com.grandwhiz.spk.model.SmartSawOutput;
+import com.grandwhiz.spk.model.SourceType;
+import com.grandwhiz.spk.model.SurveyRespondent;
+import com.grandwhiz.spk.model.UnitCompletenessSummary;
+import com.grandwhiz.spk.model.UnitRawAggregate;
+import com.grandwhiz.spk.model.User;
+import com.grandwhiz.spk.repository.CalculationRepository;
+import com.grandwhiz.spk.repository.MasterDataRepository;
+import com.grandwhiz.spk.repository.PeriodRepository;
+import com.grandwhiz.spk.repository.SurveyRepository;
 import com.grandwhiz.spk.util.AppEventBus;
 import com.grandwhiz.spk.util.AppEventBus.EventType;
-import com.grandwhiz.spk.util.SessionContext;
 import com.grandwhiz.spk.util.ValidationException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,238 +32,323 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Layanan pengelolaan periode evaluasi, matriks skor kepuasan,
- * eksekusi kalkulasi SMART-SAW, dan rekonstruksi hasil historis.
+ * Layanan orkestrasi evaluasi periode, pembobotan SMART periodik, entri/impor kuesioner,
+ * perhitungan & finalisasi SMART-SAW, perbandingan riwayat FINAL, serta simulasi bobot in-memory.
  */
 public class EvaluationService {
 
-    private final DatabaseManager dbManager;
-    private final EvaluationPeriodDao periodDao;
-    private final EvaluationScoreDao scoreDao;
-    private final CalculationResultDao resultDao;
-    private final CriterionDao criterionDao;
-    private final ServiceAlternativeDao alternativeDao;
-    private final SmartSawCalculatorService calculatorService;
+    private final PeriodRepository periodRepository;
+    private final MasterDataRepository masterDataRepository;
+    private final SurveyRepository surveyRepository;
+    private final CalculationRepository calculationRepository;
+    private final SmartSawCalculator calculator;
 
     public EvaluationService(
-            DatabaseManager dbManager,
-            EvaluationPeriodDao periodDao,
-            EvaluationScoreDao scoreDao,
-            CalculationResultDao resultDao,
-            CriterionDao criterionDao,
-            ServiceAlternativeDao alternativeDao,
-            SmartSawCalculatorService calculatorService) {
-        this.dbManager = Objects.requireNonNull(dbManager, "DatabaseManager tidak boleh null");
-        this.periodDao = Objects.requireNonNull(periodDao, "EvaluationPeriodDao tidak boleh null");
-        this.scoreDao = Objects.requireNonNull(scoreDao, "EvaluationScoreDao tidak boleh null");
-        this.resultDao = Objects.requireNonNull(resultDao, "CalculationResultDao tidak boleh null");
-        this.criterionDao = Objects.requireNonNull(criterionDao, "CriterionDao tidak boleh null");
-        this.alternativeDao = Objects.requireNonNull(alternativeDao, "ServiceAlternativeDao tidak boleh null");
-        this.calculatorService = Objects.requireNonNull(calculatorService, "SmartSawCalculatorService tidak boleh null");
+            PeriodRepository periodRepository,
+            MasterDataRepository masterDataRepository,
+            SurveyRepository surveyRepository,
+            CalculationRepository calculationRepository,
+            SmartSawCalculator calculator) {
+        this.periodRepository = Objects.requireNonNull(periodRepository);
+        this.masterDataRepository = Objects.requireNonNull(masterDataRepository);
+        this.surveyRepository = Objects.requireNonNull(surveyRepository);
+        this.calculationRepository = Objects.requireNonNull(calculationRepository);
+        this.calculator = Objects.requireNonNull(calculator);
     }
 
     public List<EvaluationPeriod> listAllPeriods() {
-        return periodDao.findAll();
+        return periodRepository.findAllPeriods();
     }
 
-    public Optional<EvaluationPeriod> getActivePeriod() {
-        return periodDao.findActive();
+    public List<EvaluationPeriod> listFinalPeriods() {
+        return periodRepository.findFinalPeriods();
     }
 
-    public EvaluationPeriod createPeriod(
-            String periodCode,
-            String title,
-            LocalDate startDate,
-            LocalDate endDate,
-            boolean setAsActive) {
+    public Optional<EvaluationPeriod> findPeriodById(long periodId) {
+        return periodRepository.findById(periodId);
+    }
+
+    public int countRespondents(long periodId) {
+        return periodRepository.countDistinctRespondentsByPeriod(periodId);
+    }
+
+    public EvaluationPeriod createPeriod(String periodCode, String periodName, LocalDate startDate, LocalDate endDate) {
         AuthorizationGuard.requireAdmin();
-
-        String cleanCode = validateRequired(periodCode, "Kode periode");
-        String cleanTitle = validateRequired(title, "Judul periode");
+        String code = validatePeriodCode(periodCode);
+        String name = validatePeriodName(periodName);
         validateDateRange(startDate, endDate);
-
-        if (periodDao.findByCode(cleanCode).isPresent()) {
-            throw new ValidationException("Kode periode '" + cleanCode + "' sudah digunakan.");
+        if (periodRepository.findByCode(code).isPresent()) {
+            throw new ValidationException("Kode periode '" + code + "' sudah digunakan.");
         }
-
-        boolean shouldActivate = setAsActive || periodDao.findAll().isEmpty();
-
-        EvaluationPeriod inserted = periodDao.insert(
-                new EvaluationPeriod(0, cleanCode, cleanTitle, startDate, endDate, shouldActivate, null));
-        if (shouldActivate) {
-            periodDao.setActivePeriod(inserted.getId());
-            inserted.setActive(true);
-            SessionContext.setActivePeriod(inserted);
-        }
-
+        EvaluationPeriod created = periodRepository.insertPeriodWithDefaultWeights(code, name, startDate, endDate);
         AppEventBus.publish(EventType.PERIOD_CHANGED);
-        return inserted;
+        return created;
     }
 
-    public void updatePeriod(
+    public EvaluationPeriod updatePeriod(
+            long periodId, String periodCode, String periodName, LocalDate startDate, LocalDate endDate) {
+        AuthorizationGuard.requireAdmin();
+        EvaluationPeriod existing = requireEditablePeriod(periodId);
+        String code = validatePeriodCode(periodCode);
+        String name = validatePeriodName(periodName);
+        validateDateRange(startDate, endDate);
+        if (!existing.periodCode().equalsIgnoreCase(code) && periodRepository.findByCode(code).isPresent()) {
+            throw new ValidationException("Kode periode '" + code + "' sudah digunakan periode lain.");
+        }
+        EvaluationPeriod updated = periodRepository.updatePeriod(periodId, code, name, startDate, endDate);
+        AppEventBus.publish(EventType.PERIOD_CHANGED);
+        return updated;
+    }
+
+    public List<PeriodWeight> listPeriodWeights(long periodId) {
+        List<PeriodWeight> stored = periodRepository.findWeightsByPeriodId(periodId);
+        if (!stored.isEmpty()) {
+            return stored;
+        }
+        List<ServqualCriterion> criteria = masterDataRepository.findAllCriteria();
+        List<PeriodWeight> fallback = new ArrayList<>(criteria.size());
+        for (ServqualCriterion c : criteria) {
+            fallback.add(new PeriodWeight(0L, periodId, c.id(), c.code(), c.name(), 20, 0.20));
+        }
+        return fallback;
+    }
+
+    public List<PeriodWeight> savePeriodWeights(long periodId, int[] rawWeights1to100) {
+        AuthorizationGuard.requireAdmin();
+        requireEditablePeriod(periodId);
+        List<ServqualCriterion> criteria = masterDataRepository.findAllCriteria();
+        List<PeriodWeight> normalized = calculator.normalizeWeights(periodId, criteria, rawWeights1to100);
+        List<PeriodWeight> saved = periodRepository.saveWeights(periodId, normalized);
+        AppEventBus.publish(EventType.CRITERIA_UPDATED);
+        return saved;
+    }
+
+    public List<UnitCompletenessSummary> getUnitCompleteness(long periodId) {
+        return surveyRepository.findUnitCompleteness(periodId);
+    }
+
+    public List<SurveyRespondent> listRespondents(long periodId) {
+        return surveyRepository.findRespondentsByPeriod(periodId);
+    }
+
+    public void saveManualRespondentScores(
             long periodId,
-            String periodCode,
-            String title,
-            LocalDate startDate,
-            LocalDate endDate) {
+            String respondentCode,
+            long serviceUnitId,
+            int[] scores1to5) {
         AuthorizationGuard.requireAdmin();
+        requireEditablePeriod(periodId);
 
-        EvaluationPeriod existing = periodDao.findById(periodId)
-                .orElseThrow(() -> new ValidationException("Periode evaluasi tidak ditemukan."));
-
-        String cleanCode = validateRequired(periodCode, "Kode periode");
-        String cleanTitle = validateRequired(title, "Judul periode");
-        validateDateRange(startDate, endDate);
-
-        periodDao.findByCode(cleanCode).ifPresent(other -> {
-            if (other.getId() != periodId) {
-                throw new ValidationException("Kode periode '" + cleanCode + "' sudah dipakai periode lain.");
-            }
-        });
-
-        existing.setPeriodCode(cleanCode);
-        existing.setTitle(cleanTitle);
-        existing.setStartDate(startDate);
-        existing.setEndDate(endDate);
-        periodDao.update(existing);
-
-        EvaluationPeriod currentActive = SessionContext.getActivePeriod();
-        if (currentActive != null && currentActive.getId() == periodId) {
-            SessionContext.setActivePeriod(existing);
+        if (respondentCode == null || respondentCode.isBlank()) {
+            throw new ValidationException("Kode responden wajib diisi (contoh: R51).");
         }
-        AppEventBus.publish(EventType.PERIOD_CHANGED);
-    }
-
-    public EvaluationPeriod activatePeriod(long periodId) {
-        AuthorizationGuard.requireAdmin();
-        EvaluationPeriod target = periodDao.findById(periodId)
-                .orElseThrow(() -> new ValidationException("Periode evaluasi tidak ditemukan."));
-
-        periodDao.setActivePeriod(periodId);
-        target.setActive(true);
-        SessionContext.setActivePeriod(target);
-        AppEventBus.publish(EventType.PERIOD_CHANGED);
-        return target;
-    }
-
-    public List<EvaluationScore> getScoresForPeriod(long periodId) {
-        return scoreDao.findByPeriodId(periodId);
-    }
-
-    public void saveScores(long periodId, List<EvaluationScore> scores) {
-        AuthorizationGuard.requireAdmin();
-        periodDao.findById(periodId)
-                .orElseThrow(() -> new ValidationException("Periode evaluasi tidak ditemukan."));
-
-        if (scores == null || scores.isEmpty()) {
-            throw new ValidationException("Tidak ada data skor yang dikirim untuk disimpan.");
+        String normResp = respondentCode.trim().toUpperCase();
+        List<ServqualCriterion> criteria = masterDataRepository.findAllCriteria();
+        if (criteria.size() != 5 || scores1to5 == null || scores1to5.length != 5) {
+            throw new ValidationException("Kelima skor aspek penilaian (C1-C5) wajib diisi.");
+        }
+        Map<Long, Integer> scoreMap = new LinkedHashMap<>();
+        for (int j = 0; j < 5; j++) {
+            int val = scores1to5[j];
+            if (val < 1 || val > 5) {
+                throw new ValidationException(
+                        "Skor aspek " + criteria.get(j).code() + " harus bilangan bulat 1 sampai 5.");
+            }
+            scoreMap.put(criteria.get(j).id(), val);
         }
 
-        for (EvaluationScore s : scores) {
-            double val = s.getScoreValue();
-            if (Double.isNaN(val) || Double.isInfinite(val)
-                    || val < SmartSawCalculatorService.MIN_SCORE
-                    || val > SmartSawCalculatorService.MAX_SCORE) {
-                throw new ValidationException("Setiap nilai skor persepsi harus berada pada rentang 1.00 hingga 5.00.");
-            }
-            if (s.getRespondentCount() < 0) {
-                throw new ValidationException("Jumlah responden tidak boleh bernilai negatif.");
-            }
-        }
-
-        scoreDao.upsertBatch(periodId, scores);
+        surveyRepository.saveSingleRespondentScores(periodId, normResp, serviceUnitId, SourceType.MANUAL, scoreMap);
         AppEventBus.publish(EventType.SCORES_UPDATED);
     }
 
-    public SmartSawCalculationOutput calculateAndSave(long periodId) {
+    public int applyImportResult(long periodId, ImportPreviewResult preview) {
         AuthorizationGuard.requireAdmin();
-        periodDao.findById(periodId)
-                .orElseThrow(() -> new ValidationException("Periode evaluasi tidak ditemukan."));
-
-        List<Criterion> criteria = criterionDao.findAllActive();
-        List<ServiceAlternative> alternatives = alternativeDao.findAllActive();
-        List<EvaluationScore> scores = scoreDao.findByPeriodId(periodId);
-
-        SmartSawCalculationOutput output = calculatorService.calculate(criteria, alternatives, scores);
-        List<CalculationResult> persistedRows = toCalculationResults(periodId, output);
-        Instant calculatedAt = Instant.now();
-
-        dbManager.executeInTransaction(conn -> {
-            resultDao.replaceForPeriod(conn, periodId, persistedRows);
-            periodDao.updateCalculatedAt(conn, periodId, calculatedAt);
-            return null;
-        });
-
-        EvaluationPeriod active = SessionContext.getActivePeriod();
-        if (active != null && active.getId() == periodId) {
-            periodDao.findById(periodId).ifPresent(SessionContext::setActivePeriod);
+        requireEditablePeriod(periodId);
+        if (preview == null || preview.hasErrors()) {
+            throw new ValidationException("Berkas impor masih memiliki baris yang tidak valid dan tidak dapat disimpan.");
         }
-
-        AppEventBus.publish(EventType.CALCULATION_UPDATED);
-        return output;
+        if (preview.validRows().isEmpty()) {
+            throw new ValidationException("Tidak ada baris valid untuk disimpan.");
+        }
+        List<ServiceUnit> activeUnits = masterDataRepository.findActiveUnits();
+        Map<String, Long> unitIdByCode = new LinkedHashMap<>();
+        for (ServiceUnit u : activeUnits) {
+            unitIdByCode.put(u.code().toUpperCase(), u.id());
+        }
+        List<ServqualCriterion> criteria = masterDataRepository.findAllCriteria();
+        surveyRepository.saveImportedBatch(
+                periodId, preview.sourceType(), preview.validRows(), unitIdByCode, criteria);
+        AppEventBus.publish(EventType.SCORES_UPDATED);
+        return preview.validRows().size();
     }
 
-    public Optional<SmartSawCalculationOutput> loadSavedCalculationOutput(long periodId) {
-        List<CalculationResult> savedResults = resultDao.findByPeriodIdOrderedByRank(periodId);
-        if (savedResults.isEmpty()) {
-            return Optional.empty();
+    public void clearPeriodSurveyData(long periodId) {
+        AuthorizationGuard.requireAdmin();
+        requireEditablePeriod(periodId);
+        surveyRepository.clearScoresForPeriod(periodId);
+        AppEventBus.publish(EventType.SCORES_UPDATED);
+    }
+
+    /**
+     * Memeriksa prasyarat lengkap perhitungan SMART-SAW dan menjalankan eksekusi/finalisasi transaksional.
+     */
+    public SmartSawOutput executeCalculation(long periodId, boolean finalizePeriod, String notes) {
+        User actor = AuthorizationGuard.requireAdmin();
+        EvaluationPeriod period = requireEditablePeriod(periodId);
+
+        List<ServiceUnit> activeUnits = masterDataRepository.findActiveUnits();
+        if (activeUnits.size() < 2) {
+            throw new ValidationException("Minimal dua unit layanan aktif diperlukan untuk menjalankan penilaian.");
         }
 
-        String snapshotJson = savedResults.get(0).getSmartWeightsSnapshotJson();
-        List<Criterion> snapshotCriteria = SmartWeightSnapshotCodec.decode(snapshotJson);
-
-        Map<Long, ServiceAlternative> allAltMap = new LinkedHashMap<>();
-        for (ServiceAlternative alt : alternativeDao.findAll()) {
-            allAltMap.put(alt.getId(), alt);
+        List<PeriodWeight> weights = periodRepository.findWeightsByPeriodId(periodId);
+        if (weights.size() != 5) {
+            throw new ValidationException("Bobot prioritas (C1-C5) untuk periode " + period.periodCode() + " belum disimpan.");
         }
 
-        List<ServiceAlternative> evaluatedAlternatives = new ArrayList<>(savedResults.size());
-        for (CalculationResult result : savedResults) {
-            ServiceAlternative alt = allAltMap.get(result.getAlternativeId());
-            if (alt != null) {
-                evaluatedAlternatives.add(alt);
+        List<UnitCompletenessSummary> completeness = surveyRepository.findUnitCompleteness(periodId);
+        List<String> incompleteUnits = new ArrayList<>();
+        for (UnitCompletenessSummary s : completeness) {
+            if (!s.isComplete()) {
+                incompleteUnits.add(s.unitCode());
             }
         }
-        evaluatedAlternatives.sort(Comparator.comparing(ServiceAlternative::getCode));
-
-        if (evaluatedAlternatives.size() < 2) {
-            return Optional.empty();
+        if (!incompleteUnits.isEmpty()) {
+            throw new ValidationException(
+                    "Setiap unit layanan aktif wajib memiliki minimal 1 responden. Belum terisi: "
+                            + String.join(", ", incompleteUnits));
         }
 
-        List<EvaluationScore> scores = scoreDao.findByPeriodId(periodId);
-        return Optional.of(calculatorService.calculate(snapshotCriteria, evaluatedAlternatives, scores));
+        List<UnitRawAggregate> rawAggregates = surveyRepository.findAggregatedMatrix(periodId);
+        SawCalculationRun draftMeta = new SawCalculationRun(
+                0L, periodId, actor.id(), actor.fullName(), Instant.now(), finalizePeriod, notes);
+        SmartSawOutput calculated = calculator.calculate(rawAggregates, weights, draftMeta);
+
+        SawCalculationRun savedRun = calculationRepository.saveCalculationRun(
+                periodId,
+                actor.id(),
+                finalizePeriod,
+                notes != null && !notes.isBlank()
+                        ? notes.trim()
+                        : (finalizePeriod ? "Finalisasi resmi periode " + period.periodCode()
+                                          : "Perhitungan periode " + period.periodCode()),
+                calculated.rankedDetails(),
+                finalizePeriod);
+
+        if (finalizePeriod) {
+            AppEventBus.publish(EventType.PERIOD_CHANGED);
+        }
+        AppEventBus.publish(EventType.CALCULATION_UPDATED);
+
+        List<SawCalculationDetail> savedDetails = calculationRepository.findDetailsByRunId(savedRun.id());
+        return new SmartSawOutput(
+                savedRun,
+                calculated.weights(),
+                calculated.columnMaxValues(),
+                savedDetails,
+                calculated.averagePreferenceScore());
     }
 
-    private List<CalculationResult> toCalculationResults(long periodId, SmartSawCalculationOutput output) {
-        List<CalculationResult> rows = new ArrayList<>(output.getRankedAlternatives().size());
-        for (RankedAlternativeRow r : output.getRankedAlternatives()) {
-            CalculationResult item = new CalculationResult();
-            item.setPeriodId(periodId);
-            item.setAlternativeId(r.getAlternative().getId());
-            item.setPreferenceScore(r.getPreferenceScore());
-            item.setRankPosition(r.getRankPosition());
-            item.setStatusLabel(r.getStatusLabel());
-            item.setWeakestCriterionCode(r.getWeakestCriterionCode());
-            item.setWeakestCriterionScore(r.getWeakestCriterionScore());
-            item.setSmartWeightsSnapshotJson(output.getSmartWeightsSnapshotJson());
-            rows.add(item);
+    /**
+     * Memuat hasil perhitungan tersimpan (prioritas run resmi FINAL, atau run terakhir pada DRAFT).
+     */
+    public Optional<SmartSawOutput> loadStoredOutput(long periodId) {
+        Optional<EvaluationPeriod> periodOpt = periodRepository.findById(periodId);
+        if (periodOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        boolean finalOnly = periodOpt.get().status() == PeriodStatus.FINAL;
+        Optional<SawCalculationRun> runOpt = calculationRepository.findLatestRunByPeriod(periodId, finalOnly);
+        if (runOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        SawCalculationRun run = runOpt.get();
+        List<SawCalculationDetail> details = calculationRepository.findDetailsByRunId(run.id());
+        if (details.isEmpty()) {
+            return Optional.empty();
+        }
+        List<PeriodWeight> weights = listPeriodWeights(periodId);
+        double[] colMax = new double[5];
+        for (SawCalculationDetail d : details) {
+            double[] avgs = d.averagesArray();
+            for (int j = 0; j < 5; j++) {
+                if (avgs[j] > colMax[j]) {
+                    colMax[j] = avgs[j];
+                }
+            }
+        }
+        double avgVi = details.stream().mapToDouble(SawCalculationDetail::preferenceScore).average().orElse(0.0);
+        return Optional.of(new SmartSawOutput(run, weights, colMax, details, avgVi));
+    }
+
+    /**
+     * Membandingkan hasil dua periode FINAL secara berdampingan.
+     */
+    public List<PeriodComparisonRow> compareFinalPeriods(long firstPeriodId, long secondPeriodId) {
+        SmartSawOutput outA = loadStoredOutput(firstPeriodId)
+                .orElseThrow(() -> new ValidationException("Hasil resmi periode pertama belum tersedia."));
+        SmartSawOutput outB = loadStoredOutput(secondPeriodId)
+                .orElseThrow(() -> new ValidationException("Hasil resmi periode kedua belum tersedia."));
+
+        Map<String, SawCalculationDetail> mapA = new LinkedHashMap<>();
+        for (SawCalculationDetail d : outA.rankedDetails()) {
+            mapA.put(d.unitCode(), d);
+        }
+        Map<String, SawCalculationDetail> mapB = new LinkedHashMap<>();
+        for (SawCalculationDetail d : outB.rankedDetails()) {
+            mapB.put(d.unitCode(), d);
+        }
+
+        List<ServiceUnit> allUnits = masterDataRepository.findAllUnits();
+        List<PeriodComparisonRow> rows = new ArrayList<>();
+        for (ServiceUnit unit : allUnits) {
+            SawCalculationDetail dA = mapA.get(unit.code());
+            SawCalculationDetail dB = mapB.get(unit.code());
+            if (dA == null && dB == null) {
+                continue;
+            }
+            Double sA = dA != null ? dA.preferenceScore() : null;
+            Integer rA = dA != null ? dA.rankPosition() : null;
+            Double sB = dB != null ? dB.preferenceScore() : null;
+            Integer rB = dB != null ? dB.rankPosition() : null;
+            Double delta = (sA != null && sB != null) ? (sB - sA) : null;
+            String unitName = dB != null ? dB.unitNameSnapshot() : dA.unitNameSnapshot();
+            rows.add(new PeriodComparisonRow(unit.code(), unitName, sA, rA, sB, rB, delta));
         }
         return rows;
     }
 
-    private String validateRequired(String value, String fieldName) {
-        if (value == null || value.isBlank()) {
-            throw new ValidationException(fieldName + " wajib diisi.");
+    private EvaluationPeriod requireEditablePeriod(long periodId) {
+        EvaluationPeriod period = periodRepository.findById(periodId)
+                .orElseThrow(() -> new ValidationException("Periode evaluasi tidak ditemukan."));
+        if (period.isFinal()) {
+            throw new ValidationException(
+                    "Periode " + period.periodCode() + " sudah berstatus FINAL dan terkunci dari perubahan.");
         }
-        return value.trim();
+        return period;
     }
 
-    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
-        if (startDate == null || endDate == null) {
-            throw new ValidationException("Tanggal mulai dan tanggal selesai periode wajib diisi.");
+    private static String validatePeriodCode(String code) {
+        if (code == null || code.isBlank()) {
+            throw new ValidationException("Kode periode wajib diisi (contoh: 2026-Q4).");
         }
-        if (endDate.isBefore(startDate)) {
-            throw new ValidationException("Tanggal selesai tidak boleh lebih awal dari tanggal mulai.");
+        String norm = code.trim().toUpperCase();
+        if (!norm.matches("[A-Z0-9_-]{3,40}")) {
+            throw new ValidationException("Kode periode harus 3-40 karakter huruf/angka/tanda hubung.");
+        }
+        return norm;
+    }
+
+    private static String validatePeriodName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new ValidationException("Nama periode wajib diisi.");
+        }
+        return name.trim();
+    }
+
+    private static void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
+            throw new ValidationException("Tanggal selesai periode tidak boleh mendahului tanggal mulai.");
         }
     }
 }

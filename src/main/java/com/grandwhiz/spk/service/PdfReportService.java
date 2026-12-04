@@ -1,22 +1,13 @@
 package com.grandwhiz.spk.service;
 
 import com.grandwhiz.spk.config.AppConfig;
-import com.grandwhiz.spk.config.ThemePalette;
-import com.grandwhiz.spk.model.Criterion;
-import com.grandwhiz.spk.model.CriterionType;
 import com.grandwhiz.spk.model.EvaluationPeriod;
-import com.grandwhiz.spk.model.ServiceAlternative;
-import com.grandwhiz.spk.model.SmartSawCalculationOutput;
-import com.grandwhiz.spk.model.SmartSawCalculationOutput.CriterionWeightRow;
-import com.grandwhiz.spk.model.SmartSawCalculationOutput.RankedAlternativeRow;
-import com.grandwhiz.spk.model.User;
-import com.grandwhiz.spk.ui.AppResources;
-import com.grandwhiz.spk.ui.component.ServiceScoreChartPanel;
+import com.grandwhiz.spk.model.PeriodWeight;
+import com.grandwhiz.spk.model.SawCalculationDetail;
+import com.grandwhiz.spk.model.SmartSawOutput;
 import com.grandwhiz.spk.util.DataAccessException;
 import com.grandwhiz.spk.util.NumberFormatUtil;
-import com.grandwhiz.spk.util.ValidationException;
 import com.lowagie.text.Document;
-import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.FontFactory;
@@ -25,514 +16,303 @@ import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
 import com.lowagie.text.Rectangle;
-import com.lowagie.text.pdf.ColumnText;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
-import com.lowagie.text.pdf.PdfPageEventHelper;
 import com.lowagie.text.pdf.PdfWriter;
 import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
-import org.jfree.chart.ChartUtils;
-import org.jfree.chart.JFreeChart;
+import javax.imageio.ImageIO;
 
 /**
- * Layanan ekspor laporan evaluasi resmi SPK ke format PDF menggunakan OpenPDF.
+ * Pembangkit laporan resmi evaluasi kepuasan layanan hotel berformat PDF (OpenPDF) ukuran A4.
  */
 public class PdfReportService {
 
-    private static final DateTimeFormatter FILE_TS_FORMAT =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
-    private static final DateTimeFormatter PRINT_DATE_FORMAT =
-            DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.forLanguageTag("id-ID"));
-    private static final DateTimeFormatter TIMESTAMP_FORMAT =
-            DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss").withZone(ZoneId.systemDefault());
+    private static final Color NAVY = new Color(1, 48, 92);
+    private static final Color SOFT_BLUE = new Color(239, 246, 255);
+    private static final Color SUBTLE_ROW = new Color(248, 250, 252);
+    private static final Color BORDER_SLATE = new Color(203, 213, 225);
+    private static final Color TEXT_DARK = new Color(15, 23, 42);
+    private static final Color TEXT_MUTED = new Color(71, 85, 105);
 
-    private static final Font FONT_HOTEL_TITLE =
-            FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14, ThemePalette.ACCENT_NAVY);
-    private static final Font FONT_HOTEL_SUB =
-            FontFactory.getFont(FontFactory.HELVETICA, 9, ThemePalette.TEXT_SECONDARY);
-    private static final Font FONT_DOC_TITLE =
-            FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, ThemePalette.TEXT_PRIMARY);
-    private static final Font FONT_SECTION =
-            FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, ThemePalette.ACCENT_NAVY);
-    private static final Font FONT_TABLE_HEADER =
-            FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8.5f, Color.WHITE);
-    private static final Font FONT_BODY =
-            FontFactory.getFont(FontFactory.HELVETICA, 8.5f, ThemePalette.TEXT_PRIMARY);
-    private static final Font FONT_BODY_BOLD =
-            FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8.5f, ThemePalette.TEXT_PRIMARY);
-    private static final Font FONT_SMALL_MUTED =
-            FontFactory.getFont(FontFactory.HELVETICA, 7.5f, ThemePalette.TEXT_MUTED);
+    private static final DateTimeFormatter TS_FMT =
+            DateTimeFormatter.ofPattern("dd MMMM yyyy, HH:mm 'WIB'").withZone(ZoneId.of("Asia/Jakarta"));
 
-    public String buildDefaultFileName(EvaluationPeriod period) {
-        String code = period != null && period.getPeriodCode() != null
-                ? period.getPeriodCode().replaceAll("[^a-zA-Z0-9_-]", "_")
-                : "periode";
-        return "Laporan_SPK_GrandWhiz_" + code + "_" + LocalDateTime.now().format(FILE_TS_FORMAT) + ".pdf";
-    }
-
-    public Path exportEvaluationReport(
+    public Path exportOfficialReport(
+            AppConfig config,
             EvaluationPeriod period,
-            SmartSawCalculationOutput output,
-            User printedBy,
-            Path targetPdfPath) {
-        AuthorizationGuard.requireAuthenticated();
-
-        if (period == null) {
-            throw new ValidationException("Periode evaluasi wajib dipilih sebelum ekspor PDF.");
+            SmartSawOutput output,
+            Path targetFile) {
+        if (period == null || output == null || output.rankedDetails().isEmpty()) {
+            throw new DataAccessException("Data hasil penilaian belum tersedia untuk dicetak ke PDF.");
         }
-        if (output == null || output.getRankedAlternatives().isEmpty()) {
-            throw new ValidationException("Hasil perhitungan SMART-SAW belum tersedia untuk dicetak.");
-        }
-        if (targetPdfPath == null) {
-            throw new ValidationException("Lokasi penyimpanan berkas PDF tidak valid.");
-        }
-
-        Path resolvedTarget = targetPdfPath.toAbsolutePath().normalize();
         try {
-            Path parent = resolvedTarget.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
+            if (targetFile.getParent() != null) {
+                Files.createDirectories(targetFile.getParent());
             }
-        } catch (IOException ex) {
-            throw new DataAccessException("Gagal membuat direktori laporan: " + resolvedTarget.getParent(), ex);
-        }
 
-        Document document = new Document(PageSize.A4, 36, 36, 36, 44);
-        try (OutputStream out = Files.newOutputStream(resolvedTarget)) {
-            PdfWriter writer = PdfWriter.getInstance(document, out);
-            writer.setPageEvent(new FooterPageEvent());
-            document.open();
+            Document doc = new Document(PageSize.A4, 36, 36, 36, 40);
+            try (OutputStream os = Files.newOutputStream(targetFile)) {
+                PdfWriter.getInstance(doc, os);
+                doc.open();
 
-            addOfficialHeader(document);
-            addPeriodMetadata(document, period, printedBy);
-            addSmartWeightsTable(document, output);
-            addDecisionAndNormalizationTables(document, output);
-            addRankingAndRecommendation(document, output);
-            addChartSection(document, output);
-            addSignatureBlock(document, printedBy);
+                Font fTitle = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14, NAVY);
+                Font fSubHeader = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, NAVY);
+                Font fSubtitle = FontFactory.getFont(FontFactory.HELVETICA, 9, TEXT_MUTED);
+                Font fTh = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8.5f, Color.WHITE);
+                Font fTd = FontFactory.getFont(FontFactory.HELVETICA, 8.5f, TEXT_DARK);
+                Font fTdBold = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8.5f, TEXT_DARK);
 
-            document.close();
-            return resolvedTarget;
-        } catch (DocumentException | IOException ex) {
-            throw new DataAccessException("Gagal mengekspor laporan PDF: " + ex.getMessage(), ex);
-        } finally {
-            if (document.isOpen()) {
-                document.close();
+                addLetterhead(doc, config, period, output, fTitle, fSubtitle, fTdBold);
+                addSectionTitle(doc, "1. Bobot Prioritas Aspek Penilaian", fSubHeader);
+                addWeightsTable(doc, output.weights(), fTh, fTd, fTdBold);
+
+                addSectionTitle(doc, "2. Ringkasan Skor Unit Layanan dan Kategori Mutu", fSubHeader);
+                addDecisionMatrixTable(doc, output.rankedDetails(), fTh, fTd, fTdBold);
+
+                addSectionTitle(doc, "3. Perbandingan Capaian Antarunit per Aspek", fSubHeader);
+                addNormalizedMatrixTable(doc, output.rankedDetails(), fTh, fTd, fTdBold);
+
+                addSectionTitle(doc, "4. Peringkat Akhir, Skor Akhir, Aspek Terlemah, dan Grafik", fSubHeader);
+                addRankingTable(doc, output.rankedDetails(), fTh, fTd, fTdBold);
+                addBarChartImage(doc, output);
+
+                addRecommendationAndSignoff(doc, output, fSubHeader, fTd, fTdBold);
+                doc.close();
             }
+            return targetFile;
+        } catch (Exception ex) {
+            throw new DataAccessException("Gagal membuat laporan PDF: " + ex.getMessage(), ex);
         }
     }
 
-    private void addOfficialHeader(Document doc) throws DocumentException, IOException {
-        PdfPTable headerTable = new PdfPTable(new float[]{1.2f, 5.8f});
-        headerTable.setWidthPercentage(100);
-        headerTable.setSpacingAfter(8);
+    private void addLetterhead(
+            Document doc,
+            AppConfig config,
+            EvaluationPeriod period,
+            SmartSawOutput output,
+            Font fTitle,
+            Font fSubtitle,
+            Font fTdBold) throws Exception {
+        PdfPTable header = new PdfPTable(new float[]{1.2f, 4.8f});
+        header.setWidthPercentage(100);
+        header.setSpacingAfter(10);
 
         PdfPCell logoCell = new PdfPCell();
         logoCell.setBorder(Rectangle.BOTTOM);
-        logoCell.setBorderColorBottom(ThemePalette.ACCENT_NAVY);
-        logoCell.setBorderWidthBottom(2f);
+        logoCell.setBorderColorBottom(NAVY);
+        logoCell.setBorderWidthBottom(1.6f);
         logoCell.setPaddingBottom(8);
-        logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        logoCell.setHorizontalAlignment(Element.ALIGN_LEFT);
-
-        Image logo = loadHotelLogo();
-        if (logo != null) {
-            logo.scaleToFit(54, 54);
-            logoCell.addElement(logo);
+        try (InputStream is = PdfReportService.class.getResourceAsStream(config.getLogoClasspath())) {
+            if (is != null) {
+                Image img = Image.getInstance(is.readAllBytes());
+                img.scaleToFit(72, 46);
+                logoCell.addElement(img);
+            }
+        } catch (IOException ignored) {
         }
-        headerTable.addCell(logoCell);
+        header.addCell(logoCell);
 
-        PdfPCell textCell = new PdfPCell();
-        textCell.setBorder(Rectangle.BOTTOM);
-        textCell.setBorderColorBottom(ThemePalette.ACCENT_NAVY);
-        textCell.setBorderWidthBottom(2f);
-        textCell.setPaddingBottom(8);
-        textCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        PdfPCell titleCell = new PdfPCell();
+        titleCell.setBorder(Rectangle.BOTTOM);
+        titleCell.setBorderColorBottom(NAVY);
+        titleCell.setBorderWidthBottom(1.6f);
+        titleCell.setPaddingBottom(8);
+        titleCell.addElement(new Paragraph("LAPORAN EVALUASI TINGKAT KEPUASAN LAYANAN HOTEL", fTitle));
+        titleCell.addElement(new Paragraph(config.getHotelName() + " - " + config.getHotelAddress(), fSubtitle));
+        String statusText = period.status().getCode()
+                + (output.runMeta() != null ? " | Dihitung pada: " + TS_FMT.format(output.runMeta().executedAt()) : "");
+        titleCell.addElement(new Paragraph(
+                "Periode Evaluasi: " + period.periodCode() + " (" + period.periodName() + ") | Status: " + statusText,
+                fTdBold));
+        header.addCell(titleCell);
 
-        String hotelName = AppConfig.get("hotel.name", "Hotel Grand Whiz Poins Simatupang");
-        String management = AppConfig.get("hotel.management", "Intiwhiz Hospitality Management");
-        String address = AppConfig.get("hotel.address", "Jl. R.A. Kartini No. 1, Lebak Bulus, Jakarta Selatan");
-
-        Paragraph pHotel = new Paragraph(hotelName.toUpperCase(Locale.ROOT), FONT_HOTEL_TITLE);
-        Paragraph pMgmt = new Paragraph(management, FONT_HOTEL_SUB);
-        Paragraph pAddr = new Paragraph(address, FONT_HOTEL_SUB);
-        textCell.addElement(pHotel);
-        textCell.addElement(pMgmt);
-        textCell.addElement(pAddr);
-        headerTable.addCell(textCell);
-
-        doc.add(headerTable);
-
-        Paragraph title = new Paragraph(
-                "LAPORAN EVALUASI TINGKAT PELAYANAN DAN KEPUASAN PELANGGAN (METODE SMART & SAW)",
-                FONT_DOC_TITLE);
-        title.setAlignment(Element.ALIGN_CENTER);
-        title.setSpacingBefore(4);
-        title.setSpacingAfter(10);
-        doc.add(title);
+        doc.add(header);
     }
 
-    private void addPeriodMetadata(Document doc, EvaluationPeriod period, User printedBy) throws DocumentException {
-        PdfPTable meta = new PdfPTable(new float[]{1.4f, 3.2f, 1.4f, 3.0f});
-        meta.setWidthPercentage(100);
-        meta.setSpacingAfter(10);
-
-        String calcTime = period.getCalculatedAt() != null
-                ? TIMESTAMP_FORMAT.format(period.getCalculatedAt())
-                : TIMESTAMP_FORMAT.format(Instant.now());
-        String printer = printedBy != null
-                ? printedBy.getFullName() + " (" + printedBy.getRole().getCode() + ")"
-                : "-";
-
-        addMetaRow(meta, "Kode Periode", period.getPeriodCode(), "Waktu Perhitungan", calcTime);
-        addMetaRow(meta, "Judul Evaluasi", period.getTitle(), "Dicetak Oleh", printer);
-        addMetaRow(meta,
-                "Rentang Tanggal", period.getStartDate() + " s.d. " + period.getEndDate(),
-                "Tanggal Cetak", LocalDate.now().format(PRINT_DATE_FORMAT));
-
-        doc.add(meta);
+    private void addSectionTitle(Document doc, String text, Font font) throws Exception {
+        Paragraph p = new Paragraph(text, font);
+        p.setSpacingBefore(8);
+        p.setSpacingAfter(4);
+        doc.add(p);
     }
 
-    private void addMetaRow(PdfPTable table, String k1, String v1, String k2, String v2) {
-        table.addCell(metaCell(k1, true));
-        table.addCell(metaCell(v1, false));
-        table.addCell(metaCell(k2, true));
-        table.addCell(metaCell(v2, false));
-    }
-
-    private PdfPCell metaCell(String text, boolean isLabel) {
-        PdfPCell cell = new PdfPCell(new Phrase(text != null ? text : "-", isLabel ? FONT_BODY_BOLD : FONT_BODY));
-        cell.setPadding(5);
-        cell.setBorderColor(ThemePalette.BORDER);
-        cell.setBackgroundColor(isLabel ? ThemePalette.SURFACE_SUBTLE : Color.WHITE);
-        return cell;
-    }
-
-    private void addSmartWeightsTable(Document doc, SmartSawCalculationOutput output) throws DocumentException {
-        doc.add(sectionHeading("1. Pembobotan Kriteria SERVQUAL (Metode SMART)"));
-
-        PdfPTable table = new PdfPTable(new float[]{0.8f, 3.6f, 1.1f, 1.3f, 1.4f});
+    private void addWeightsTable(Document doc, List<PeriodWeight> weights, Font fTh, Font fTd, Font fTdBold)
+            throws Exception {
+        PdfPTable table = new PdfPTable(new float[]{0.8f, 2.8f, 1.2f, 1.2f, 1.4f});
         table.setWidthPercentage(100);
-        table.setSpacingAfter(10);
-
-        addHeaderCell(table, "Kode", Element.ALIGN_CENTER);
-        addHeaderCell(table, "Dimensi SERVQUAL", Element.ALIGN_LEFT);
-        addHeaderCell(table, "Tipe", Element.ALIGN_CENTER);
-        addHeaderCell(table, "Bobot (wj)", Element.ALIGN_RIGHT);
-        addHeaderCell(table, "Bobot SMART (Wj)", Element.ALIGN_RIGHT);
-
-        double sumRaw = 0.0;
-        double sumNorm = 0.0;
-        for (CriterionWeightRow w : output.getSmartWeights()) {
-            Criterion c = w.getCriterion();
-            sumRaw += w.getRawWeight();
-            sumNorm += w.getNormalizedWeight();
-
-            table.addCell(bodyCell(c.getCode(), Element.ALIGN_CENTER, false));
-            table.addCell(bodyCell(c.getName(), Element.ALIGN_LEFT, false));
-            table.addCell(bodyCell(c.getType().getCode(), Element.ALIGN_CENTER, false));
-            table.addCell(bodyCell(NumberFormatUtil.formatScore(w.getRawWeight()), Element.ALIGN_RIGHT, false));
-            table.addCell(bodyCell(NumberFormatUtil.formatDecimal4(w.getNormalizedWeight()), Element.ALIGN_RIGHT, false));
+        addHeaderCells(table, fTh, "Kode", "Aspek Penilaian", "Tipe", "Nilai Bobot (1-100)", "Proporsi Bobot");
+        int sumRaw = 0;
+        double sumNorm = 0;
+        boolean alt = false;
+        for (PeriodWeight w : weights) {
+            sumRaw += w.rawWeight();
+            sumNorm += w.normalizedWeight();
+            Color bg = alt ? SUBTLE_ROW : Color.WHITE;
+            addCell(table, w.criteriaCode(), fTdBold, Element.ALIGN_CENTER, bg);
+            addCell(table, w.criteriaName(), fTd, Element.ALIGN_LEFT, bg);
+            addCell(table, "Benefit", fTd, Element.ALIGN_CENTER, bg);
+            addCell(table, String.valueOf(w.rawWeight()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatDecimal4(w.normalizedWeight()), fTdBold, Element.ALIGN_RIGHT, bg);
+            alt = !alt;
         }
-
-        PdfPCell totalLabel = new PdfPCell(new Phrase("TOTAL BOBOT TERNORMALISASI SMART (Sigma Wj)", FONT_BODY_BOLD));
-        totalLabel.setColspan(3);
-        totalLabel.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        totalLabel.setPadding(5);
-        totalLabel.setBackgroundColor(ThemePalette.SURFACE_SUBTLE);
-        totalLabel.setBorderColor(ThemePalette.BORDER);
-        table.addCell(totalLabel);
-
-        table.addCell(totalCell(NumberFormatUtil.formatScore(sumRaw)));
-        table.addCell(totalCell(NumberFormatUtil.formatDecimal4(sumNorm)));
-
+        addCell(table, "Total", fTdBold, Element.ALIGN_CENTER, SOFT_BLUE);
+        addCell(table, "Akumulasi Prioritas Lima Aspek Penilaian", fTdBold, Element.ALIGN_LEFT, SOFT_BLUE);
+        addCell(table, "-", fTd, Element.ALIGN_CENTER, SOFT_BLUE);
+        addCell(table, String.valueOf(sumRaw), fTdBold, Element.ALIGN_RIGHT, SOFT_BLUE);
+        addCell(table, NumberFormatUtil.formatDecimal4(sumNorm), fTdBold, Element.ALIGN_RIGHT, SOFT_BLUE);
         doc.add(table);
     }
 
-    private void addDecisionAndNormalizationTables(Document doc, SmartSawCalculationOutput output) throws DocumentException {
-        List<CriterionWeightRow> weights = output.getSmartWeights();
-        List<ServiceAlternative> alts = output.getAlternatives();
-        int m = weights.size();
-
-        // Tabel 2A: Matriks Keputusan (X)
-        doc.add(sectionHeading("2. Matriks Keputusan (X) — Indeks Kepuasan Pelanggan (Skala 1.00 - 5.00)"));
-        float[] xCols = new float[m + 3];
-        xCols[0] = 0.8f;
-        xCols[1] = 3.2f;
-        for (int j = 0; j < m; j++) {
-            xCols[2 + j] = 0.9f;
+    private void addDecisionMatrixTable(Document doc, List<SawCalculationDetail> details, Font fTh, Font fTd, Font fTdBold)
+            throws Exception {
+        PdfPTable table = new PdfPTable(new float[]{0.65f, 2.25f, 0.9f, 0.68f, 0.68f, 0.68f, 0.68f, 0.68f, 0.8f, 1.2f});
+        table.setWidthPercentage(100);
+        addHeaderCells(table, fTh, "Kode", "Unit Layanan", "Responden", "C1", "C2", "C3", "C4", "C5", "Rata-rata", "Kategori Mutu");
+        boolean alt = false;
+        for (SawCalculationDetail d : details) {
+            Color bg = alt ? SUBTLE_ROW : Color.WHITE;
+            addCell(table, d.unitCode(), fTdBold, Element.ALIGN_CENTER, bg);
+            addCell(table, d.unitNameSnapshot(), fTd, Element.ALIGN_LEFT, bg);
+            addCell(table, String.valueOf(d.respondentCount()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatScore(d.avgC1()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatScore(d.avgC2()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatScore(d.avgC3()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatScore(d.avgC4()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatScore(d.avgC5()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatScore(d.overallMeanXij()), fTdBold, Element.ALIGN_RIGHT, bg);
+            addCell(table, d.qualityCategory(), fTdBold, Element.ALIGN_CENTER, bg);
+            alt = !alt;
         }
-        xCols[2 + m] = 1.0f;
-
-        PdfPTable tableX = new PdfPTable(xCols);
-        tableX.setWidthPercentage(100);
-        tableX.setSpacingAfter(10);
-
-        addHeaderCell(tableX, "Kode", Element.ALIGN_CENTER);
-        addHeaderCell(tableX, "Unit Layanan Hotel", Element.ALIGN_LEFT);
-        for (CriterionWeightRow w : weights) {
-            addHeaderCell(tableX, w.getCriterion().getCode(), Element.ALIGN_RIGHT);
-        }
-        addHeaderCell(tableX, "Resp.", Element.ALIGN_RIGHT);
-
-        double[][] matrixX = output.getDecisionMatrix();
-        int[][] counts = output.getRespondentCounts();
-        for (int i = 0; i < alts.size(); i++) {
-            tableX.addCell(bodyCell(alts.get(i).getCode(), Element.ALIGN_CENTER, false));
-            tableX.addCell(bodyCell(alts.get(i).getName(), Element.ALIGN_LEFT, false));
-            int maxResp = 0;
-            for (int j = 0; j < m; j++) {
-                tableX.addCell(bodyCell(NumberFormatUtil.formatScore(matrixX[i][j]), Element.ALIGN_RIGHT, false));
-                maxResp = Math.max(maxResp, counts[i][j]);
-            }
-            tableX.addCell(bodyCell(String.valueOf(maxResp), Element.ALIGN_RIGHT, false));
-        }
-        doc.add(tableX);
-
-        // Tabel 2B: Normalisasi SAW (R)
-        doc.add(sectionHeading("3. Matriks Normalisasi Proporsional SAW (R)"));
-        float[] rCols = new float[m + 2];
-        rCols[0] = 0.8f;
-        rCols[1] = 3.2f;
-        for (int j = 0; j < m; j++) {
-            rCols[2 + j] = 1.0f;
-        }
-        PdfPTable tableR = new PdfPTable(rCols);
-        tableR.setWidthPercentage(100);
-        tableR.setSpacingAfter(10);
-
-        addHeaderCell(tableR, "Kode", Element.ALIGN_CENTER);
-        addHeaderCell(tableR, "Unit Layanan Hotel", Element.ALIGN_LEFT);
-        for (CriterionWeightRow w : weights) {
-            Criterion c = w.getCriterion();
-            addHeaderCell(tableR, c.getCode() + " (" + c.getType().getCode().charAt(0) + ")", Element.ALIGN_RIGHT);
-        }
-
-        double[][] matrixR = output.getNormalizedMatrix();
-        for (int i = 0; i < alts.size(); i++) {
-            tableR.addCell(bodyCell(alts.get(i).getCode(), Element.ALIGN_CENTER, false));
-            tableR.addCell(bodyCell(alts.get(i).getName(), Element.ALIGN_LEFT, false));
-            for (int j = 0; j < m; j++) {
-                tableR.addCell(bodyCell(NumberFormatUtil.formatDecimal4(matrixR[i][j]), Element.ALIGN_RIGHT, false));
-            }
-        }
-
-        PdfPCell refLabel = new PdfPCell(new Phrase("Acuan Max / Min", FONT_BODY_BOLD));
-        refLabel.setColspan(2);
-        refLabel.setPadding(5);
-        refLabel.setBackgroundColor(ThemePalette.SURFACE_SUBTLE);
-        refLabel.setBorderColor(ThemePalette.BORDER);
-        tableR.addCell(refLabel);
-
-        double[] extremes = output.getColumnExtremes();
-        for (int j = 0; j < m; j++) {
-            String prefix = weights.get(j).getCriterion().getType() == CriterionType.BENEFIT ? "Max " : "Min ";
-            tableR.addCell(totalCell(prefix + NumberFormatUtil.formatScore(extremes[j])));
-        }
-        doc.add(tableR);
+        doc.add(table);
     }
 
-    private void addRankingAndRecommendation(Document doc, SmartSawCalculationOutput output) throws DocumentException {
-        doc.add(sectionHeading("4. Hasil Nilai Preferensi Akhir (V), Peringkat, & Fokus Perbaikan"));
-
-        PdfPTable rankTable = new PdfPTable(new float[]{0.65f, 0.75f, 2.7f, 1.15f, 1.85f, 2.1f});
-        rankTable.setWidthPercentage(100);
-        rankTable.setSpacingAfter(10);
-
-        addHeaderCell(rankTable, "Rank", Element.ALIGN_CENTER);
-        addHeaderCell(rankTable, "Kode", Element.ALIGN_CENTER);
-        addHeaderCell(rankTable, "Unit Layanan Hotel", Element.ALIGN_LEFT);
-        addHeaderCell(rankTable, "Skor Vi", Element.ALIGN_RIGHT);
-        addHeaderCell(rankTable, "Status", Element.ALIGN_CENTER);
-        addHeaderCell(rankTable, "Dimensi Terlemah", Element.ALIGN_LEFT);
-
-        List<RankedAlternativeRow> ranked = output.getRankedAlternatives();
-        for (RankedAlternativeRow r : ranked) {
-            rankTable.addCell(bodyCell(String.valueOf(r.getRankPosition()), Element.ALIGN_CENTER, true));
-            rankTable.addCell(bodyCell(r.getAlternative().getCode(), Element.ALIGN_CENTER, false));
-            rankTable.addCell(bodyCell(r.getAlternative().getName(), Element.ALIGN_LEFT, false));
-            rankTable.addCell(bodyCell(NumberFormatUtil.formatDecimal4(r.getPreferenceScore()), Element.ALIGN_RIGHT, true));
-
-            Font statusFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8f, statusColor(r.getStatusLabel()));
-            PdfPCell statusCell = new PdfPCell(new Phrase(r.getStatusLabel(), statusFont));
-            statusCell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            statusCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-            statusCell.setPadding(5);
-            statusCell.setBorderColor(ThemePalette.BORDER);
-            rankTable.addCell(statusCell);
-
-            String weakText = r.getWeakestCriterionCode() + " (" + NumberFormatUtil.formatScore(r.getWeakestCriterionScore()) + ")";
-            rankTable.addCell(bodyCell(weakText, Element.ALIGN_LEFT, false));
+    private void addNormalizedMatrixTable(Document doc, List<SawCalculationDetail> details, Font fTh, Font fTd, Font fTdBold)
+            throws Exception {
+        PdfPTable table = new PdfPTable(new float[]{0.8f, 2.7f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f});
+        table.setWidthPercentage(100);
+        addHeaderCells(table, fTh, "Kode", "Unit Layanan", "Aspek C1", "Aspek C2", "Aspek C3", "Aspek C4", "Aspek C5");
+        boolean alt = false;
+        for (SawCalculationDetail d : details) {
+            Color bg = alt ? SUBTLE_ROW : Color.WHITE;
+            addCell(table, d.unitCode(), fTdBold, Element.ALIGN_CENTER, bg);
+            addCell(table, d.unitNameSnapshot(), fTd, Element.ALIGN_LEFT, bg);
+            addCell(table, NumberFormatUtil.formatDecimal4(d.normC1()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatDecimal4(d.normC2()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatDecimal4(d.normC3()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatDecimal4(d.normC4()), fTd, Element.ALIGN_RIGHT, bg);
+            addCell(table, NumberFormatUtil.formatDecimal4(d.normC5()), fTd, Element.ALIGN_RIGHT, bg);
+            alt = !alt;
         }
-        doc.add(rankTable);
-
-        // Kotak Rekomendasi Prioritas Perbaikan
-        RankedAlternativeRow top = ranked.get(0);
-        RankedAlternativeRow bottom = ranked.get(ranked.size() - 1);
-
-        PdfPTable recBox = new PdfPTable(1);
-        recBox.setWidthPercentage(100);
-        recBox.setSpacingAfter(10);
-
-        PdfPCell recCell = new PdfPCell();
-        recCell.setBackgroundColor(new Color(254, 242, 242));
-        recCell.setBorderColor(ThemePalette.BORDER);
-        recCell.setBorderColorLeft(ThemePalette.RANK_PRIORITY_FG);
-        recCell.setBorderWidthLeft(3.5f);
-        recCell.setPadding(9);
-
-        Font recHeadFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9.5f, ThemePalette.RANK_PRIORITY_FG);
-        Paragraph recTitle = new Paragraph("REKOMENDASI PRIORITAS UTAMA PERBAIKAN", recHeadFont);
-        recTitle.setSpacingAfter(4);
-        recCell.addElement(recTitle);
-
-        Paragraph recBody = new Paragraph(String.format(
-                "• Layanan Prioritas Perbaikan: %s (%s) — Skor Preferensi Vi = %s (Peringkat #%d dari %d).%n"
-                        + "• Dimensi SERVQUAL Terlemah: %s — %s dengan skor persepsi %s (normalisasi SAW %s).%n"
-                        + "• Standar Layanan Unggulan: %s (%s) — Skor Vi = %s dipertahankan sebagai acuan mutu hotel.",
-                bottom.getAlternative().getCode(),
-                bottom.getAlternative().getName(),
-                NumberFormatUtil.formatDecimal4(bottom.getPreferenceScore()),
-                bottom.getRankPosition(),
-                ranked.size(),
-                bottom.getWeakestCriterionCode(),
-                bottom.getWeakestCriterionName(),
-                NumberFormatUtil.formatScore(bottom.getWeakestCriterionScore()),
-                NumberFormatUtil.formatDecimal4(bottom.getWeakestNormalizedScore()),
-                top.getAlternative().getCode(),
-                top.getAlternative().getName(),
-                NumberFormatUtil.formatDecimal4(top.getPreferenceScore())),
-                FONT_BODY);
-        recCell.addElement(recBody);
-        recBox.addCell(recCell);
-        doc.add(recBox);
+        doc.add(table);
     }
 
-    private void addChartSection(Document doc, SmartSawCalculationOutput output) throws DocumentException, IOException {
-        doc.add(sectionHeading("5. Grafik Perbandingan Skor Preferensi Layanan"));
-        JFreeChart chart = ServiceScoreChartPanel.createChart(output);
+    private void addRankingTable(Document doc, List<SawCalculationDetail> details, Font fTh, Font fTd, Font fTdBold)
+            throws Exception {
+        PdfPTable table = new PdfPTable(new float[]{0.7f, 0.7f, 2.6f, 1.1f, 1.3f, 1.2f});
+        table.setWidthPercentage(100);
+        addHeaderCells(table, fTh, "Rank", "Kode", "Unit Layanan", "Skor Akhir", "Kategori Mutu", "Aspek Terlemah");
+        for (int i = 0; i < details.size(); i++) {
+            SawCalculationDetail d = details.get(i);
+            Color bg = (i == 0 || i == details.size() - 1) ? SOFT_BLUE : (i % 2 == 1 ? SUBTLE_ROW : Color.WHITE);
+            addCell(table, "#" + d.rankPosition(), fTdBold, Element.ALIGN_CENTER, bg);
+            addCell(table, d.unitCode(), fTdBold, Element.ALIGN_CENTER, bg);
+            addCell(table, d.unitNameSnapshot(), fTdBold, Element.ALIGN_LEFT, bg);
+            addCell(table, NumberFormatUtil.formatDecimal4(d.preferenceScore()), fTdBold, Element.ALIGN_RIGHT, bg);
+            addCell(table, d.qualityCategory(), fTd, Element.ALIGN_CENTER, bg);
+            addCell(table, d.weakestCriteriaCode(), fTdBold, Element.ALIGN_CENTER, bg);
+        }
+        doc.add(table);
+    }
+
+    private void addBarChartImage(Document doc, SmartSawOutput output) throws Exception {
+        BufferedImage chartImg = ChartFactoryService.createChartImage(output, 720, 250);
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        ChartUtils.writeChartAsPNG(baos, chart, 960, 420);
-        Image chartImg = Image.getInstance(baos.toByteArray());
-        chartImg.scaleToFit(500, 220);
-        chartImg.setAlignment(Element.ALIGN_CENTER);
-        chartImg.setSpacingAfter(12);
-        doc.add(chartImg);
+        ImageIO.write(chartImg, "png", baos);
+        Image pdfImg = Image.getInstance(baos.toByteArray());
+        pdfImg.scaleToFit(520, 185);
+        pdfImg.setAlignment(Element.ALIGN_CENTER);
+        pdfImg.setSpacingBefore(6);
+        doc.add(pdfImg);
     }
 
-    private void addSignatureBlock(Document doc, User printedBy) throws DocumentException {
-        PdfPTable sigTable = new PdfPTable(new float[]{1f, 1f});
-        sigTable.setWidthPercentage(100);
-        sigTable.setKeepTogether(true);
-        sigTable.setSpacingBefore(10);
+    private void addRecommendationAndSignoff(
+            Document doc, SmartSawOutput output, Font fSubHeader, Font fTd, Font fTdBold) throws Exception {
+        SawCalculationDetail top = output.getTopRanked();
+        SawCalculationDetail bottom = output.getBottomRanked();
+        if (top != null && bottom != null) {
+            addSectionTitle(doc, "5. Ringkasan Eksekutif & Prioritas Tindak Lanjut", fSubHeader);
+            Paragraph pTop = new Paragraph(
+                    "- Layanan Unggulan (Peringkat #1): " + top.unitCode() + " - " + top.unitNameSnapshot()
+                            + " dengan skor akhir = " + NumberFormatUtil.formatDecimal4(top.preferenceScore())
+                            + " (Kategori Mutu: " + top.qualityCategory() + ").",
+                    fTd);
+            Paragraph pBottom = new Paragraph(
+                    "- Prioritas Utama Perbaikan (Peringkat #" + bottom.rankPosition() + "): "
+                            + bottom.unitCode() + " - " + bottom.unitNameSnapshot()
+                            + " dengan skor akhir = " + NumberFormatUtil.formatDecimal4(bottom.preferenceScore())
+                            + " (Kategori Mutu: " + bottom.qualityCategory()
+                            + "). Fokus perbaikan segera diarahkan pada aspek terlemah "
+                            + bottom.weakestCriteriaCode() + ".",
+                    fTd);
+            pBottom.setSpacingAfter(14);
+            doc.add(pTop);
+            doc.add(pBottom);
+        }
 
-        String signerName = printedBy != null ? printedBy.getFullName() : "Staf Quality Assurance";
-
-        PdfPCell left = new PdfPCell();
-        left.setBorder(Rectangle.NO_BORDER);
-        left.setHorizontalAlignment(Element.ALIGN_CENTER);
-        left.addElement(centeredParagraph("Disusun Oleh,\nStaf Quality Assurance (Admin)\n\n\n\n( " + signerName + " )", FONT_BODY));
-
-        PdfPCell right = new PdfPCell();
-        right.setBorder(Rectangle.NO_BORDER);
-        right.setHorizontalAlignment(Element.ALIGN_CENTER);
-        right.addElement(centeredParagraph(
-                "Jakarta, " + LocalDate.now().format(PRINT_DATE_FORMAT)
-                        + "\nMengetahui, Manajemen Hotel\n\n\n\n( General Manager / Duty Manager )",
-                FONT_BODY));
-
-        sigTable.addCell(left);
-        sigTable.addCell(right);
-        doc.add(sigTable);
+        PdfPTable sig = new PdfPTable(new float[]{1f, 1f});
+        sig.setWidthPercentage(100);
+        sig.setSpacingBefore(8);
+        sig.addCell(signCell("Disusun oleh,", "Staf Operasional / QA (Admin)", fTd, fTdBold));
+        sig.addCell(signCell("Diketahui dan Disetujui oleh,", "Operations Manager Hotel Grand Whiz Poins", fTd, fTdBold));
+        doc.add(sig);
     }
 
-    private Paragraph centeredParagraph(String text, Font font) {
-        Paragraph p = new Paragraph(text, font);
-        p.setAlignment(Element.ALIGN_CENTER);
-        return p;
+    private static PdfPCell signCell(String topLabel, String roleLabel, Font fTd, Font fTdBold) {
+        PdfPCell cell = new PdfPCell();
+        cell.setBorder(Rectangle.NO_BORDER);
+        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
+        Paragraph p1 = new Paragraph(topLabel, fTd);
+        p1.setAlignment(Element.ALIGN_CENTER);
+        p1.setSpacingAfter(34);
+        Paragraph p2 = new Paragraph("___________________________", fTd);
+        p2.setAlignment(Element.ALIGN_CENTER);
+        Paragraph p3 = new Paragraph(roleLabel, fTdBold);
+        p3.setAlignment(Element.ALIGN_CENTER);
+        cell.addElement(p1);
+        cell.addElement(p2);
+        cell.addElement(p3);
+        return cell;
     }
 
-    private Paragraph sectionHeading(String title) {
-        Paragraph p = new Paragraph(title, FONT_SECTION);
-        p.setSpacingBefore(4);
-        p.setSpacingAfter(5);
-        return p;
+    private static void addHeaderCells(PdfPTable table, Font font, String... titles) {
+        for (String title : titles) {
+            PdfPCell cell = new PdfPCell(new Phrase(title, font));
+            cell.setBackgroundColor(NAVY);
+            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
+            cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+            cell.setPadding(5);
+            cell.setBorderColor(NAVY);
+            table.addCell(cell);
+        }
     }
 
-    private void addHeaderCell(PdfPTable table, String title, int alignment) {
-        PdfPCell cell = new PdfPCell(new Phrase(title, FONT_TABLE_HEADER));
-        cell.setBackgroundColor(ThemePalette.ACCENT_NAVY);
-        cell.setHorizontalAlignment(alignment);
+    private static void addCell(PdfPTable table, String text, Font font, int align, Color bg) {
+        PdfPCell cell = new PdfPCell(new Phrase(text != null ? text : "-", font));
+        cell.setHorizontalAlignment(align);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPadding(6);
-        cell.setBorderColor(ThemePalette.ACCENT_NAVY);
+        cell.setPadding(4.5f);
+        cell.setBackgroundColor(bg);
+        cell.setBorderColor(BORDER_SLATE);
         table.addCell(cell);
-    }
-
-    private PdfPCell bodyCell(String text, int alignment, boolean bold) {
-        PdfPCell cell = new PdfPCell(new Phrase(text != null ? text : "-", bold ? FONT_BODY_BOLD : FONT_BODY));
-        cell.setHorizontalAlignment(alignment);
-        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPadding(5);
-        cell.setBorderColor(ThemePalette.BORDER);
-        return cell;
-    }
-
-    private PdfPCell totalCell(String text) {
-        PdfPCell cell = new PdfPCell(new Phrase(text, FONT_BODY_BOLD));
-        cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPadding(5);
-        cell.setBackgroundColor(ThemePalette.SURFACE_SUBTLE);
-        cell.setBorderColor(ThemePalette.BORDER);
-        return cell;
-    }
-
-    private Color statusColor(String statusLabel) {
-        return switch (statusLabel) {
-            case "Layanan Unggulan" -> ThemePalette.RANK_EXCELLENT_FG;
-            case "Performa Baik" -> ThemePalette.RANK_GOOD_FG;
-            case "Perlu Pemantauan" -> ThemePalette.RANK_MONITOR_FG;
-            case "Prioritas Utama Perbaikan" -> ThemePalette.RANK_PRIORITY_FG;
-            default -> ThemePalette.TEXT_PRIMARY;
-        };
-    }
-
-    private Image loadHotelLogo() throws IOException, DocumentException {
-        try (InputStream in = PdfReportService.class.getResourceAsStream(AppResources.IMAGE_BASE + "Logo.png")) {
-            if (in == null) {
-                return null;
-            }
-            return Image.getInstance(in.readAllBytes());
-        }
-    }
-
-    private static final class FooterPageEvent extends PdfPageEventHelper {
-        @Override
-        public void onEndPage(PdfWriter writer, Document document) {
-            Phrase footer = new Phrase(
-                    "SPK Penilaian Pelayanan Hotel Grand Whiz Poins Simatupang  •  Halaman " + writer.getPageNumber(),
-                    FONT_SMALL_MUTED);
-            ColumnText.showTextAligned(
-                    writer.getDirectContent(),
-                    Element.ALIGN_CENTER,
-                    footer,
-                    (document.right() + document.left()) / 2f,
-                    document.bottom() - 18f,
-                    0);
-        }
     }
 }
