@@ -1,11 +1,11 @@
 package com.grandwhiz.spk.model;
 
 /**
- * Peran pengguna aplikasi SPK Grand Whiz.
+ * Peran pengguna dalam otorisasi RBAC (Admin atau Manajer Hotel).
  */
 public enum Role {
-    ADMIN("ADMIN", "Administrator (QA)"),
-    MANAJER("MANAJER", "Manajemen Hotel");
+    ADMIN("ADMIN", "Admin"),
+    MANAGER("MANAGER", "Manajer");
 
     private final String code;
     private final String displayName;
@@ -23,16 +23,26 @@ public enum Role {
         return displayName;
     }
 
-    public static Role fromCode(String code) {
-        if (code == null || code.isBlank()) {
-            throw new IllegalArgumentException("Kode peran tidak boleh kosong");
+    public boolean isAdmin() {
+        return this == ADMIN;
+    }
+
+    public static Role fromCode(String raw) {
+        if (raw == null) {
+            return MANAGER;
         }
-        String normalized = code.trim().toUpperCase();
-        for (Role role : values()) {
-            if (role.code.equals(normalized)) {
-                return role;
-            }
+        String norm = raw.trim().toUpperCase();
+        if ("ADMIN".equals(norm)) {
+            return ADMIN;
         }
-        throw new IllegalArgumentException("Peran tidak dikenal: " + code);
+        if ("MANAGER".equals(norm) || "MANAJER".equals(norm)) {
+            return MANAGER;
+        }
+        throw new IllegalArgumentException("Role tidak dikenal: " + raw);
+    }
+
+    @Override
+    public String toString() {
+        return displayName;
     }
 }
