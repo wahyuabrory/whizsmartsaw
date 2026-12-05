@@ -66,8 +66,7 @@ public final class NavigationManager {
 
     public static void refreshPeriodsAndSelect(long periodId) {
         if (mainShell != null) {
-            mainShell.reloadPeriodsCombo();
-            mainShell.selectPeriodInCombo(periodId);
+            mainShell.selectActivePeriod(periodId);
         }
     }
 

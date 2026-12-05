@@ -10,9 +10,11 @@ import com.grandwhiz.spk.ui.panel.AboutPanel;
 import com.grandwhiz.spk.ui.panel.CalculationPanel;
 import com.grandwhiz.spk.ui.panel.ChangePasswordPanel;
 import com.grandwhiz.spk.ui.panel.DashboardPanel;
-import com.grandwhiz.spk.ui.panel.HistoryReportPanel;
+import com.grandwhiz.spk.ui.panel.MasterCriteriaPanel;
 import com.grandwhiz.spk.ui.panel.MasterUnitPanel;
-import com.grandwhiz.spk.ui.panel.PeriodWeightPanel;
+import com.grandwhiz.spk.ui.panel.PeriodComparisonPanel;
+import com.grandwhiz.spk.ui.panel.PeriodPanel;
+import com.grandwhiz.spk.ui.panel.ReportExportPanel;
 import com.grandwhiz.spk.ui.panel.SurveyInputPanel;
 import com.grandwhiz.spk.ui.panel.UsersPanel;
 import com.grandwhiz.spk.util.SessionContext;
@@ -35,8 +37,9 @@ import javax.swing.SwingConstants;
 import net.miginfocom.swing.MigLayout;
 
 /**
- * Sidebar navigasi permanen (docked) di sisi kiri berwarna Navy #01305C
- * sesuai wireframe Gambar 4.11-4.16 tanpa overlay redup dan dengan penyaringan RBAC.
+ * Sidebar navigasi permanen (docked) di sisi kiri berwarna Navy #01305C (Iterasi 2):
+ * pemisahan menu Master (Unit & Aspek, Kriteria & Bobot, Periode Evaluasi),
+ * pemisahan Report (Perbandingan Periode, Laporan Resmi PDF), dan bebas footer versi (EV-01, EV-05, EV-09).
  */
 public class SidebarPanel extends JPanel {
 
@@ -48,20 +51,19 @@ public class SidebarPanel extends JPanel {
     private final List<NavItem> allItems = new ArrayList<>();
     private final JLabel lbBrandTitle = new JLabel("Evaluasi Layanan");
     private final JLabel lbBrandSub = new JLabel("Hotel Grand Whiz Poins");
-    private final JLabel lbFooter = new JLabel("Version v1.0.0");
 
     private Class<? extends BaseForm> activeClass;
     private boolean collapsed;
 
     public SidebarPanel() {
-        setLayout(new MigLayout("wrap, fill, insets 0", "[grow]", "[pref!][grow][pref!]"));
+        setLayout(new MigLayout("wrap, fill, insets 0", "[grow]", "[pref!][grow]"));
         setBackground(ThemePalette.ACCENT_NAVY);
         setPreferredSize(new Dimension(WIDTH_EXPANDED, 0));
         setMinimumSize(new Dimension(WIDTH_COLLAPSED, 0));
 
         add(buildBrandHeader(), "growx");
 
-        JPanel menuContainer = new JPanel(new MigLayout("wrap, fillx, insets 4 10 8 10", "[grow]", ""));
+        JPanel menuContainer = new JPanel(new MigLayout("wrap, fillx, insets 6 10 10 10", "[grow]", ""));
         menuContainer.setBackground(ThemePalette.ACCENT_NAVY);
         buildMenuEntries(menuContainer);
 
@@ -71,14 +73,6 @@ public class SidebarPanel extends JPanel {
         sp.getViewport().setBackground(ThemePalette.ACCENT_NAVY);
         sp.getVerticalScrollBar().putClientProperty(FlatClientProperties.STYLE, "trackArc:999;thumbArc:999;width:6");
         add(sp, "grow, push");
-
-        JPanel footer = new JPanel(new MigLayout("fillx, insets 8 14 8 14", "[grow]", "[center]"));
-        footer.setBackground(ThemePalette.ACCENT_NAVY);
-        footer.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(255, 255, 255, 36)));
-        lbFooter.setForeground(ThemePalette.BLUE_SOFT_BG);
-        lbFooter.putClientProperty(FlatClientProperties.STYLE, "font:11");
-        footer.add(lbFooter);
-        add(footer, "growx");
     }
 
     private JPanel buildBrandHeader() {
@@ -117,7 +111,8 @@ public class SidebarPanel extends JPanel {
         if (isAdmin) {
             addGroupLabel(container, "MASTER");
             addNavItem(container, "Unit & Aspek Penilaian", "unit.svg", MasterUnitPanel.class, null);
-            addNavItem(container, "Periode & Bobot Kriteria", "weight.svg", PeriodWeightPanel.class, null);
+            addNavItem(container, "Kriteria & Bobot", "kriteria.svg", MasterCriteriaPanel.class, null);
+            addNavItem(container, "Periode Evaluasi", "weight.svg", PeriodPanel.class, null);
         }
 
         addGroupLabel(container, "PROCESS");
@@ -127,7 +122,8 @@ public class SidebarPanel extends JPanel {
         addNavItem(container, "Hasil Penilaian", "ranking.svg", CalculationPanel.class, null);
 
         addGroupLabel(container, "REPORT");
-        addNavItem(container, "Perbandingan & Laporan PDF", "report.svg", HistoryReportPanel.class, null);
+        addNavItem(container, "Perbandingan Periode", "report.svg", PeriodComparisonPanel.class, null);
+        addNavItem(container, "Laporan Resmi (PDF)", "pdf.svg", ReportExportPanel.class, null);
 
         addGroupLabel(container, "OTHER");
         if (isAdmin) {
@@ -191,7 +187,6 @@ public class SidebarPanel extends JPanel {
         setPreferredSize(new Dimension(targetW, 0));
         lbBrandTitle.setVisible(!collapsed);
         lbBrandSub.setVisible(!collapsed);
-        lbFooter.setText(collapsed ? "v1.0" : "Version v1.0.0");
         for (JLabel grp : groupLabels) {
             grp.setVisible(!collapsed);
         }

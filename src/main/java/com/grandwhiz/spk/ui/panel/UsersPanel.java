@@ -25,6 +25,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableModel;
 import net.miginfocom.swing.MigLayout;
 
@@ -45,6 +46,7 @@ public class UsersPanel extends BaseForm {
         }
     };
     private final JTable tblUsers = new JTable(tableModel);
+    private final JLabel lbSummary = new JLabel("Total Data: 0 akun pengguna");
 
     public UsersPanel() {
         setBackground(ThemePalette.CANVAS);
@@ -84,7 +86,7 @@ public class UsersPanel extends BaseForm {
         toolbar.add(new JLabel(), "growx");
         add(toolbar, "growx");
 
-        JPanel tableCard = new JPanel(new MigLayout("fill, insets 14", "[0, grow, fill]", "[0, grow, fill]"));
+        JPanel tableCard = new JPanel(new MigLayout("wrap, fill, insets 14 16 14 16", "[0, grow, fill]", "[0, grow, fill]10[pref!]"));
         tableCard.setBackground(ThemePalette.SURFACE);
         tableCard.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
         tableCard.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
@@ -97,10 +99,20 @@ public class UsersPanel extends BaseForm {
         tblUsers.getColumnModel().getColumn(4).setPreferredWidth(160);
         tblUsers.getColumnModel().getColumn(2).setCellRenderer(new StatusBadgeRenderer());
         tblUsers.getColumnModel().getColumn(3).setCellRenderer(new StatusBadgeRenderer());
+        TableStyleUtil.setColumnAlignment(tblUsers, SwingConstants.CENTER, 4);
 
         JScrollPane scroll = new JScrollPane(tblUsers);
         TableStyleUtil.styleScrollPane(scroll);
         tableCard.add(scroll, "grow, push");
+
+        JPanel footer = new JPanel(new MigLayout("fillx, insets 8 12 8 12", "[0, grow]", "[center]"));
+        footer.setBackground(ThemePalette.BLUE_SUBTLE_BG);
+        footer.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
+        lbSummary.setForeground(ThemePalette.ACCENT_NAVY);
+        lbSummary.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
+        footer.add(lbSummary, "wmin 0, growx");
+        tableCard.add(footer, "growx");
+
         add(tableCard, "grow, push");
 
         subscribeEvent(EventType.USERS_UPDATED, e -> loadData());
@@ -115,7 +127,9 @@ public class UsersPanel extends BaseForm {
         try {
             users = ServiceRegistry.getInstance().getUserService().listAllUsers();
             tableModel.setRowCount(0);
+            int activeCount = 0;
             for (User u : users) {
+                if (u.active()) activeCount++;
                 tableModel.addRow(new Object[]{
                         u.username(),
                         u.fullName(),
@@ -124,6 +138,7 @@ public class UsersPanel extends BaseForm {
                         CREATED_FORMAT.format(u.createdAt())
                 });
             }
+            lbSummary.setText("Total Data: " + users.size() + " akun pengguna (" + activeCount + " aktif)");
         } catch (AppException ex) {
             AlertUtils.toastError(this, ex.getMessage());
         }

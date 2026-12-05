@@ -53,13 +53,15 @@ public class ChangePasswordPanel extends BaseForm {
         FormInputUtil.bindEnterKey(this::submit, txtOldPassword, txtNewPassword, txtConfirmPassword);
 
         formCard.add(lbUserIdentity);
-        formCard.add(new JLabel("Kata Sandi Saat Ini"));
+        formCard.add(FormInputUtil.bindFieldLabel(new JLabel("Kata Sandi Saat Ini"), txtOldPassword));
         formCard.add(txtOldPassword, "h 36!");
-        formCard.add(new JLabel("Kata Sandi Baru (min. 6 karakter)"));
+        formCard.add(FormInputUtil.bindFieldLabel(new JLabel("Kata Sandi Baru (min. 6 karakter)"), txtNewPassword));
         formCard.add(txtNewPassword, "h 36!");
-        formCard.add(new JLabel("Konfirmasi Kata Sandi Baru"));
+        formCard.add(FormInputUtil.bindFieldLabel(new JLabel("Konfirmasi Kata Sandi Baru"), txtConfirmPassword));
         formCard.add(txtConfirmPassword, "h 36!");
         formCard.add(btnSave, "h 38!");
+
+        FormInputUtil.configureFocusOrder(this, txtOldPassword, txtNewPassword, txtConfirmPassword, btnSave);
 
         JPanel centerWrapper = new JPanel(new MigLayout("fillx, insets 0", "[center]", "[]"));
         centerWrapper.setOpaque(false);

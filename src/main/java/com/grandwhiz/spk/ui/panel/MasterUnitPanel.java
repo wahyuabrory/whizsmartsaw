@@ -8,7 +8,9 @@ import com.grandwhiz.spk.model.ServqualCriterion;
 import com.grandwhiz.spk.service.MasterDataService;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
+import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.ModalBorder;
+import com.grandwhiz.spk.ui.component.NumericCellRenderer;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
@@ -31,6 +33,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
@@ -38,7 +41,9 @@ import net.miginfocom.swing.MigLayout;
 import raven.modal.ModalDialog;
 
 /**
- * Layar 3 sesuai wireframe Gambar 4.12: Master Unit Pelayanan & Aspek Kuesioner SERVQUAL.
+ * Layar 3 (Iterasi 2: EV-02, EV-06, EV-07, EV-08):
+ * Master Unit Pelayanan & Aspek Kuesioner yang menyesuaikan kriteria aktif secara dinamis,
+ * header tabel selaras isi sel, ringkasan total baris, serta kalibrasi resolusi 1024x680.
  */
 public class MasterUnitPanel extends BaseForm {
 
@@ -51,22 +56,25 @@ public class MasterUnitPanel extends BaseForm {
     };
     private final JTable unitTable = new JTable(unitModel);
     private final JTextField txtSearchUnit = new JTextField();
+    private final JLabel lbUnitTotal = new JLabel("Total Data: 0 unit pelayanan");
 
+    private final JLabel lbCriteriaBanner = new JLabel();
     private final JComboBox<Object> filterUnitCombo = new JComboBox<>();
     private final DefaultTableModel aspectModel = new DefaultTableModel(
-            new Object[]{"ID", "Butir", "Unit", "Dimensi", "Uraian Aspek Pernyataan Kuesioner", "Status"}, 0) {
+            new Object[]{"ID", "Butir", "Unit", "Kriteria", "Uraian Aspek Pernyataan Kuesioner", "Status"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
         }
     };
     private final JTable aspectTable = new JTable(aspectModel);
+    private final JLabel lbAspectTotal = new JLabel("Total Data: 0 butir kuesioner");
 
     private List<ServiceUnit> allUnits = List.of();
     private List<QuestionnaireItemView> currentItems = List.of();
 
     public MasterUnitPanel() {
-        setLayout(new MigLayout("wrap, fill, insets 14 16 14 16", "[0, grow, fill]", "[pref!]12[0, grow, fill]"));
+        setLayout(new MigLayout("wrap, fill, insets 12 16 12 16", "[0, grow, fill]", "[pref!]10[0, grow, fill]"));
         setBackground(ThemePalette.CANVAS);
 
         add(new PageHeaderPanel(
@@ -81,7 +89,7 @@ public class MasterUnitPanel extends BaseForm {
         tabs.addTab("1. Daftar Unit Pelayanan", buildUnitsTab());
         tabs.addTab("2. Uraian Pertanyaan Kuesioner", buildAspectsTab());
 
-        JPanel wrapper = new JPanel(new MigLayout("fill, insets 12 16 14 16", "[0, grow, fill]", "[0, grow, fill]"));
+        JPanel wrapper = new JPanel(new MigLayout("fill, insets 12 14 12 14", "[0, grow, fill]", "[0, grow, fill]"));
         wrapper.setBackground(ThemePalette.SURFACE);
         wrapper.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
         wrapper.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
@@ -89,25 +97,24 @@ public class MasterUnitPanel extends BaseForm {
         add(wrapper, "grow, push");
 
         subscribeEvent(EventType.ALTERNATIVES_UPDATED, e -> reloadAll());
+        subscribeEvent(EventType.CRITERIA_UPDATED, e -> reloadAll());
     }
 
     private JPanel buildUnitsTab() {
-        JPanel p = new JPanel(new MigLayout("wrap, fill, insets 12 0 0 0", "[0, grow, fill]", "[pref!]10[0, grow, fill]"));
+        JPanel p = new JPanel(new MigLayout("wrap, fill, insets 10 0 0 0", "[0, grow, fill]", "[pref!]8[0, grow, fill]8[pref!]"));
         p.setOpaque(false);
 
-        JPanel toolbar = new JPanel(new MigLayout("fillx, novisualpadding, insets 0", "[pref!]6[pref!]6[pref!][0, grow][160:210:250]", "[center]"));
+        JPanel toolbar = new JPanel(new MigLayout("fillx, novisualpadding, insets 0", "[pref!]6[pref!]6[pref!][0, grow][150:200:250]", "[center]"));
         toolbar.setOpaque(false);
 
-        JButton btnAdd = new JButton("Tambah Unit");
-        btnAdd.setIcon(SvgIconUtil.white("add_white.svg", 14));
+        JButton btnAdd = new JButton("Tambah Unit", SvgIconUtil.white("add_white.svg", 14));
         btnAdd.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,14,7,14");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,12,7,12");
         btnAdd.addActionListener(e -> openUnitDialog(null));
 
-        JButton btnEdit = new JButton("Ubah Unit");
-        btnEdit.setIcon(SvgIconUtil.navy("edit.svg", 14));
+        JButton btnEdit = new JButton("Ubah Unit", SvgIconUtil.navy("edit.svg", 14));
         btnEdit.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,14,7,14");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
         btnEdit.addActionListener(e -> {
             ServiceUnit selected = getSelectedUnit();
             if (selected == null) {
@@ -117,23 +124,19 @@ public class MasterUnitPanel extends BaseForm {
             openUnitDialog(selected);
         });
 
-        JButton btnToggle = new JButton("Aktif / Nonaktifkan");
-        btnToggle.setIcon(SvgIconUtil.navy("toggle.svg", 14));
+        JButton btnToggle = new JButton("Aktif / Nonaktifkan", SvgIconUtil.navy("toggle.svg", 14));
         btnToggle.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,14,7,14");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
         btnToggle.addActionListener(e -> handleToggleUnit());
 
         txtSearchUnit.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Cari kode atau nama unit...");
         txtSearchUnit.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, SvgIconUtil.muted("search.svg", 15));
         txtSearchUnit.setMinimumSize(new Dimension(0, 34));
-        txtSearchUnit.setPreferredSize(new Dimension(260, 34));
+        txtSearchUnit.setPreferredSize(new Dimension(220, 34));
         txtSearchUnit.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) { filterUnitsTable(); }
-            @Override
-            public void removeUpdate(DocumentEvent e) { filterUnitsTable(); }
-            @Override
-            public void changedUpdate(DocumentEvent e) { filterUnitsTable(); }
+            @Override public void insertUpdate(DocumentEvent e) { filterUnitsTable(); }
+            @Override public void removeUpdate(DocumentEvent e) { filterUnitsTable(); }
+            @Override public void changedUpdate(DocumentEvent e) { filterUnitsTable(); }
         });
 
         toolbar.add(btnAdd);
@@ -146,53 +149,49 @@ public class MasterUnitPanel extends BaseForm {
         TableStyleUtil.applyDefaultStyle(unitTable);
         hideColumn(unitTable, 0);
         unitTable.getColumnModel().getColumn(1).setPreferredWidth(64);
-        unitTable.getColumnModel().getColumn(2).setPreferredWidth(220);
-        unitTable.getColumnModel().getColumn(3).setPreferredWidth(350);
+        unitTable.getColumnModel().getColumn(2).setPreferredWidth(210);
+        unitTable.getColumnModel().getColumn(3).setPreferredWidth(320);
         unitTable.getColumnModel().getColumn(4).setPreferredWidth(64);
         unitTable.getColumnModel().getColumn(5).setPreferredWidth(96);
+        unitTable.getColumnModel().getColumn(4).setCellRenderer(new NumericCellRenderer(NumericCellRenderer.Mode.INTEGER));
         unitTable.getColumnModel().getColumn(5).setCellRenderer(new StatusBadgeRenderer());
+        TableStyleUtil.setColumnAlignment(unitTable, SwingConstants.CENTER, 1);
 
         JScrollPane scroll = new JScrollPane(unitTable);
         TableStyleUtil.styleScrollPane(scroll);
         p.add(scroll, "grow, push");
+
+        p.add(buildFooterSummary(lbUnitTotal), "growx");
         return p;
     }
 
     private JPanel buildAspectsTab() {
-        JPanel p = new JPanel(new MigLayout("wrap, fill, insets 12 0 0 0", "[0, grow, fill]", "[pref!]10[pref!]10[0, grow, fill]"));
+        JPanel p = new JPanel(new MigLayout("wrap, fill, insets 10 0 0 0", "[0, grow, fill]", "[pref!]8[pref!]8[0, grow, fill]8[pref!]"));
         p.setOpaque(false);
 
-        JLabel lbLockedBanner = new JLabel();
-        lbLockedBanner.setOpaque(true);
-        lbLockedBanner.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        lbLockedBanner.setForeground(ThemePalette.ACCENT_NAVY);
-        lbLockedBanner.putClientProperty(FlatClientProperties.STYLE, "font:12;arc:8");
-        lbLockedBanner.setBorder(BorderFactory.createCompoundBorder(
+        lbCriteriaBanner.setOpaque(true);
+        lbCriteriaBanner.setBackground(ThemePalette.BLUE_SUBTLE_BG);
+        lbCriteriaBanner.setForeground(ThemePalette.ACCENT_NAVY);
+        lbCriteriaBanner.putClientProperty(FlatClientProperties.STYLE, "font:12;arc:8");
+        lbCriteriaBanner.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true),
                 BorderFactory.createEmptyBorder(8, 12, 8, 12)));
-        List<ServqualCriterion> criteria = ServiceRegistry.getInstance().getMasterDataService().listCriteria();
-        StringBuilder sb = new StringBuilder("<html><b>5 Aspek Penilaian Standar:</b> ");
-        for (int i = 0; i < criteria.size(); i++) {
-            if (i > 0) sb.append(" &bull; ");
-            sb.append(criteria.get(i).code()).append(" ").append(criteria.get(i).name());
-        }
-        sb.append("</html>");
-        lbLockedBanner.setText(sb.toString());
+        refreshCriteriaBanner();
 
-        JPanel toolbar = new JPanel(new MigLayout("fillx, novisualpadding, insets 0", "[pref!]8[180:260:320][0, grow][pref!]", "[center]"));
+        JPanel toolbar = new JPanel(new MigLayout("fillx, novisualpadding, insets 0", "[pref!]8[170:240:300][0, grow][pref!]", "[center]"));
         toolbar.setOpaque(false);
         JLabel lbFilter = new JLabel("Filter Unit:");
         lbFilter.setForeground(ThemePalette.TEXT_SECONDARY);
         lbFilter.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
+        FormInputUtil.bindFieldLabel(lbFilter, filterUnitCombo);
 
         filterUnitCombo.setMinimumSize(new Dimension(0, 34));
-        filterUnitCombo.setPreferredSize(new Dimension(280, 34));
+        filterUnitCombo.setPreferredSize(new Dimension(250, 34));
         filterUnitCombo.addActionListener(e -> loadAspectsTable());
 
-        JButton btnEditAspect = new JButton("Ubah Uraian Aspek");
-        btnEditAspect.setIcon(SvgIconUtil.white("edit.svg", 14));
+        JButton btnEditAspect = new JButton("Ubah Uraian Aspek", SvgIconUtil.white("edit.svg", 14));
         btnEditAspect.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,14,7,14");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,12,7,12");
         btnEditAspect.addActionListener(e -> handleEditAspect());
 
         toolbar.add(lbFilter);
@@ -202,20 +201,46 @@ public class MasterUnitPanel extends BaseForm {
 
         TableStyleUtil.applyDefaultStyle(aspectTable);
         hideColumn(aspectTable, 0);
-        aspectTable.getColumnModel().getColumn(1).setPreferredWidth(64);
-        aspectTable.getColumnModel().getColumn(2).setPreferredWidth(70);
-        aspectTable.getColumnModel().getColumn(3).setPreferredWidth(150);
-        aspectTable.getColumnModel().getColumn(4).setPreferredWidth(480);
+        aspectTable.getColumnModel().getColumn(1).setPreferredWidth(60);
+        aspectTable.getColumnModel().getColumn(2).setPreferredWidth(62);
+        aspectTable.getColumnModel().getColumn(3).setPreferredWidth(155);
+        aspectTable.getColumnModel().getColumn(4).setPreferredWidth(440);
         aspectTable.getColumnModel().getColumn(5).setPreferredWidth(90);
         aspectTable.getColumnModel().getColumn(5).setCellRenderer(new StatusBadgeRenderer());
+        TableStyleUtil.setColumnAlignment(aspectTable, SwingConstants.CENTER, 1, 2);
 
         JScrollPane scroll = new JScrollPane(aspectTable);
         TableStyleUtil.styleScrollPane(scroll);
 
-        p.add(lbLockedBanner, "wmin 0, growx");
+        p.add(lbCriteriaBanner, "wmin 0, growx");
         p.add(toolbar, "growx");
         p.add(scroll, "grow, push");
+        p.add(buildFooterSummary(lbAspectTotal), "growx");
         return p;
+    }
+
+    private static JPanel buildFooterSummary(JLabel label) {
+        JPanel footer = new JPanel(new MigLayout("fillx, insets 6 10 6 10", "[0, grow]", "[center]"));
+        footer.setBackground(ThemePalette.BLUE_SUBTLE_BG);
+        footer.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
+        label.setForeground(ThemePalette.ACCENT_NAVY);
+        label.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
+        footer.add(label, "wmin 0, growx");
+        return footer;
+    }
+
+    private void refreshCriteriaBanner() {
+        List<ServqualCriterion> criteria = ServiceRegistry.getInstance().getMasterDataService().listActiveCriteria();
+        StringBuilder sb = new StringBuilder("<html><b>Kriteria Penilaian Aktif (")
+                .append(criteria.size()).append("):</b> ");
+        for (int i = 0; i < criteria.size(); i++) {
+            if (i > 0) sb.append(" &bull; ");
+            ServqualCriterion c = criteria.get(i);
+            sb.append(c.code()).append(" ").append(c.name())
+              .append(" [").append(c.getAttributeLabel()).append("]");
+        }
+        sb.append("</html>");
+        lbCriteriaBanner.setText(sb.toString());
     }
 
     @Override
@@ -224,6 +249,7 @@ public class MasterUnitPanel extends BaseForm {
     }
 
     private void reloadAll() {
+        refreshCriteriaBanner();
         MasterDataService service = ServiceRegistry.getInstance().getMasterDataService();
         allUnits = service.listAllUnits();
         filterUnitsTable();
@@ -248,7 +274,9 @@ public class MasterUnitPanel extends BaseForm {
     private void filterUnitsTable() {
         String q = txtSearchUnit.getText() == null ? "" : txtSearchUnit.getText().trim().toLowerCase();
         unitModel.setRowCount(0);
+        int activeCount = 0;
         for (ServiceUnit u : allUnits) {
+            if (u.active()) activeCount++;
             if (!q.isEmpty()
                     && !u.code().toLowerCase().contains(q)
                     && !u.name().toLowerCase().contains(q)) {
@@ -263,6 +291,8 @@ public class MasterUnitPanel extends BaseForm {
                     u.active() ? "Aktif" : "Nonaktif"
             });
         }
+        lbUnitTotal.setText("Total Data: " + unitModel.getRowCount() + " unit ditampilkan ("
+                + activeCount + " aktif dari " + allUnits.size() + " unit)");
     }
 
     private void loadAspectsTable() {
@@ -272,7 +302,9 @@ public class MasterUnitPanel extends BaseForm {
         }
         currentItems = ServiceRegistry.getInstance().getMasterDataService().listQuestionnaireItems(filterId);
         aspectModel.setRowCount(0);
+        long activeItems = 0;
         for (QuestionnaireItemView item : currentItems) {
+            if (item.active()) activeItems++;
             aspectModel.addRow(new Object[]{
                     item.id(),
                     item.itemCode(),
@@ -282,6 +314,8 @@ public class MasterUnitPanel extends BaseForm {
                     item.active() ? "Aktif" : "Nonaktif"
             });
         }
+        lbAspectTotal.setText("Total Data: " + currentItems.size() + " butir kuesioner ("
+                + activeItems + " aktif)");
     }
 
     private ServiceUnit getSelectedUnit() {
@@ -292,7 +326,7 @@ public class MasterUnitPanel extends BaseForm {
     }
 
     private void openUnitDialog(ServiceUnit existing) {
-        ServiceUnitDialog dialog = new ServiceUnitDialog(existing, allUnits.size() + 1, () -> reloadAll());
+        ServiceUnitDialog dialog = new ServiceUnitDialog(existing, allUnits.size() + 1, this::reloadAll);
         String title = existing == null ? "Tambah Unit Pelayanan Baru" : "Ubah Unit Pelayanan " + existing.code();
         ModalDialog.showModal(
                 NavigationManager.getMainFrame(),
@@ -355,11 +389,5 @@ public class MasterUnitPanel extends BaseForm {
                 AlertUtils.toastError(this, ex.getMessage());
             }
         }
-    }
-
-    private static void hideColumn(JTable table, int colIdx) {
-        table.getColumnModel().getColumn(colIdx).setMinWidth(0);
-        table.getColumnModel().getColumn(colIdx).setMaxWidth(0);
-        table.getColumnModel().getColumn(colIdx).setWidth(0);
     }
 }
