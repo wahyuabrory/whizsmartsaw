@@ -182,8 +182,8 @@ public class MasterDataService {
             throw new ValidationException("Kode kriteria wajib diisi (contoh: C6).");
         }
         String norm = code.trim().toUpperCase();
-        if (!norm.matches("[A-Z0-9_-]{2,8}")) {
-            throw new ValidationException("Kode kriteria harus 2-8 karakter huruf kapital/angka (misalnya C1..C9).");
+        if (!norm.matches("[A-Z0-9_-]{2,16}")) {
+            throw new ValidationException("Kode kriteria harus 2-16 karakter huruf kapital/angka (misalnya C1..C9).");
         }
         return norm;
     }

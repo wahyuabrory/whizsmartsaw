@@ -159,12 +159,17 @@ public class PeriodRepository {
     }
 
     public List<PeriodWeight> findWeightsByPeriodId(long periodId) {
+        return findWeightsByPeriodId(periodId, false);
+    }
+
+    public List<PeriodWeight> findWeightsByPeriodId(long periodId, boolean includeInactive) {
         String sql = "SELECT pw.id, pw.period_id, pw.criteria_id, sc.code AS criteria_code, "
                 + "sc.name AS criteria_name, sc.attribute_type, pw.raw_weight, pw.normalized_weight "
                 + "FROM period_weights pw "
                 + "JOIN servqual_criteria sc ON pw.criteria_id = sc.id "
-                + "WHERE pw.period_id = ? AND sc.is_active = 1 "
-                + "ORDER BY sc.sort_order ASC, sc.code ASC";
+                + "WHERE pw.period_id = ?"
+                + (includeInactive ? "" : " AND sc.is_active = 1")
+                + " ORDER BY sc.sort_order ASC, sc.code ASC";
         try (Connection conn = dbConfig.openConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, periodId);

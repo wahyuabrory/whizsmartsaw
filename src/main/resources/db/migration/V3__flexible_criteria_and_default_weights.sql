@@ -11,6 +11,9 @@ ALTER TABLE servqual_criteria
     ADD COLUMN sort_order INT NOT NULL DEFAULT 1 AFTER is_active,
     ADD CONSTRAINT chk_servqual_default_weight CHECK (default_weight BETWEEN 1 AND 100);
 
+ALTER TABLE saw_calculation_details
+    MODIFY COLUMN weakest_criteria_code VARCHAR(16) NOT NULL;
+
 UPDATE servqual_criteria SET default_weight = 80, sort_order = 1 WHERE code = 'C1';
 UPDATE servqual_criteria SET default_weight = 95, sort_order = 2 WHERE code = 'C2';
 UPDATE servqual_criteria SET default_weight = 85, sort_order = 3 WHERE code = 'C3';

@@ -66,7 +66,7 @@ public class AuthService {
         if (password == null || password.length() < 6) {
             throw new ValidationException("Password baru minimal 6 karakter.");
         }
-        if (confirmPassword != null && !password.equals(confirmPassword)) {
+        if (confirmPassword == null || !password.equals(confirmPassword)) {
             throw new ValidationException("Konfirmasi password tidak sama.");
         }
     }

@@ -8,7 +8,6 @@ import com.grandwhiz.spk.model.ServqualCriterion;
 import com.grandwhiz.spk.model.SmartSawOutput;
 import com.grandwhiz.spk.model.UnitRawAggregate;
 import com.grandwhiz.spk.util.CalculationException;
-import com.grandwhiz.spk.util.NumberFormatUtil;
 import com.grandwhiz.spk.util.ValidationException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,7 +19,7 @@ import java.util.List;
  */
 public class SmartSawCalculator {
 
-    private static final double TIE_TOLERANCE = 0.00005;
+    private static final double TIE_TOLERANCE = 1e-6;
 
     /**
      * Memvalidasi bobot mentah bilangan bulat 1-100 untuk minimal 2 kriteria aktif dan menghitung Wj.
@@ -229,9 +228,7 @@ public class SmartSawCalculator {
 
     private static Comparator<ScoredUnit> buildTieBreakerComparator(int dominantDimIdx, boolean dominantIsCost) {
         return (a, b) -> {
-            String fmtA = NumberFormatUtil.formatDecimal4(a.preferenceScore);
-            String fmtB = NumberFormatUtil.formatDecimal4(b.preferenceScore);
-            if (!fmtA.equals(fmtB) && Math.abs(a.preferenceScore - b.preferenceScore) > TIE_TOLERANCE) {
+            if (Math.abs(a.preferenceScore - b.preferenceScore) >= TIE_TOLERANCE) {
                 return Double.compare(b.preferenceScore, a.preferenceScore);
             }
             int weightedCmp = Double.compare(b.weightedRawSum, a.weightedRawSum);

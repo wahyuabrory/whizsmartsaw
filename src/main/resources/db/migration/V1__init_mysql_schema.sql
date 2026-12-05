@@ -126,7 +126,6 @@ CREATE TABLE saw_calculation_details (
     norm_c5 DECIMAL(10,6) NOT NULL,
     preference_score DECIMAL(10,6) NOT NULL,
     rank_position INT NOT NULL,
-    quality_category VARCHAR(40) NOT NULL,
     weakest_criteria_code VARCHAR(8) NOT NULL,
     UNIQUE KEY uq_detail_run_unit (run_id, service_unit_id),
     CONSTRAINT fk_detail_run FOREIGN KEY (run_id) REFERENCES saw_calculation_runs(id)

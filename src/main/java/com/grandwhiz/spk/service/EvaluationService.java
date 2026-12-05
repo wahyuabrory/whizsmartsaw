@@ -106,7 +106,14 @@ public class EvaluationService {
     }
 
     public List<PeriodWeight> listPeriodWeights(long periodId) {
-        List<PeriodWeight> stored = periodRepository.findWeightsByPeriodId(periodId);
+        Optional<EvaluationPeriod> periodOpt = periodRepository.findById(periodId);
+        if (periodOpt.isPresent() && periodOpt.get().isFinal()) {
+            List<PeriodWeight> storedFinal = periodRepository.findWeightsByPeriodId(periodId, true);
+            if (!storedFinal.isEmpty()) {
+                return storedFinal;
+            }
+        }
+        List<PeriodWeight> stored = periodRepository.findWeightsByPeriodId(periodId, false);
         List<ServqualCriterion> activeCriteria = masterDataRepository.findActiveCriteria();
         if (stored.size() == activeCriteria.size() && !stored.isEmpty()) {
             return stored;
