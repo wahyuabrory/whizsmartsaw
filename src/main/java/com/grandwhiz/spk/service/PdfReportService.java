@@ -43,7 +43,7 @@ import javax.imageio.ImageIO;
 
 /**
  * Pembangkit Laporan Evaluasi Tingkat Kepuasan Layanan formal tingkat manajemen berformat PDF A4
- * tanpa Kategori Mutu, mengikuti struktur 6 bab terukur berbasis data aktual (EYD V).
+ * dalam struktur enam bagian berbasis data aktual sesuai kaidah EYD V.
  */
 public class PdfReportService {
 
@@ -58,6 +58,18 @@ public class PdfReportService {
     private static final ZoneId WIB_ZONE = ZoneId.of("Asia/Jakarta");
     private static final DateTimeFormatter DATE_ID_FMT =
             DateTimeFormatter.ofPattern("d MMMM yyyy", ID_LOCALE);
+
+    private static String fmtScore(double value) {
+        return String.format(ID_LOCALE, "%.2f", NumberFormatUtil.round(value, 2));
+    }
+
+    private static String fmtDec4(double value) {
+        return String.format(ID_LOCALE, "%.4f", NumberFormatUtil.round(value, 4));
+    }
+
+    private static String fmtPercent(double weightRatio) {
+        return String.format(ID_LOCALE, "%.2f%%", NumberFormatUtil.round(weightRatio * 100.0, 2));
+    }
 
     public Path exportOfficialReport(
             AppConfig config,
@@ -269,12 +281,12 @@ public class PdfReportService {
                 ranked.size(),
                 weights.size(),
                 resolveActualTypesLabel(weights),
-                NumberFormatUtil.formatDecimal4(bottom.preferenceScore()),
-                NumberFormatUtil.formatDecimal4(top.preferenceScore()),
-                NumberFormatUtil.formatDecimal4(output.averagePreferenceScore()),
+                fmtDec4(bottom.preferenceScore()),
+                fmtDec4(top.preferenceScore()),
+                fmtDec4(output.averagePreferenceScore()),
                 top.unitCode(), top.unitNameSnapshot(),
                 bottom.unitCode(), bottom.unitNameSnapshot(),
-                NumberFormatUtil.formatDecimal4(gap),
+                fmtDec4(gap),
                 formatCriterionFullByCode(weights, dominantPattern.code()),
                 dominantPattern.count(),
                 ranked.size());
@@ -292,19 +304,19 @@ public class PdfReportService {
         doc.add(bodyParagraph(String.format(ID_LOCALE,
                 "1) Menetapkan %s - %s (peringkat #%d, skor akhir %s) sebagai fokus intervensi operasional utama, khususnya pada dimensi %s (skor rata-rata %s).",
                 bottom.unitCode(), bottom.unitNameSnapshot(), bottom.rankPosition(),
-                NumberFormatUtil.formatDecimal4(bottom.preferenceScore()),
-                weakBottomFull, NumberFormatUtil.formatScore(bottomWeakRaw)), fBody, 2));
+                fmtDec4(bottom.preferenceScore()),
+                weakBottomFull, fmtScore(bottomWeakRaw)), fBody, 2));
 
         doc.add(bodyParagraph(String.format(ID_LOCALE,
                 "2) Menyelenggarakan audit standar layanan untuk kriteria berbobot tertinggi %s (proporsi bobot %s) pada %s - %s yang mencatat skor %s.",
                 formatCriterionFull(topWeight),
-                formatPercent(topWeight.normalizedWeight()),
+                fmtPercent(topWeight.normalizedWeight()),
                 weakOnPriorityCrit.unitCode(), weakOnPriorityCrit.unitNameSnapshot(),
-                NumberFormatUtil.formatScore(weakPriorityRaw)), fBody, 2));
+                fmtScore(weakPriorityRaw)), fBody, 2));
 
         doc.add(bodyParagraph(String.format(ID_LOCALE,
                 "3) Mereplikasi standar eksekusi layanan %s - %s kepada unit berperingkat di bawah rata-rata guna mempersempit kesenjangan skor %s pada siklus evaluasi berikutnya.",
-                top.unitCode(), top.unitNameSnapshot(), NumberFormatUtil.formatDecimal4(gap)), fBody, 5));
+                top.unitCode(), top.unitNameSnapshot(), fmtDec4(gap)), fBody, 5));
     }
 
     private void addScopeAndMethodologySection(
@@ -332,21 +344,21 @@ public class PdfReportService {
         boolean hasCost = weights.stream().anyMatch(PeriodWeight::isCost);
         String normFormulaDesc;
         if (hasBenefit && hasCost) {
-            normFormulaDesc = "Rij = Xij / max(Xij) untuk kriteria Benefit dan Rij = min(Xij) / Xij untuk kriteria Cost";
+            normFormulaDesc = "rasio terhadap nilai maksimum kolom untuk kriteria Benefit dan rasio nilai minimum terhadap skor unit untuk kriteria Cost";
         } else if (hasCost) {
-            normFormulaDesc = "Rij = min(Xij) / Xij untuk kriteria bertipe Cost";
+            normFormulaDesc = "rasio nilai minimum kolom terhadap skor unit untuk seluruh kriteria bertipe Cost";
         } else {
-            normFormulaDesc = "Rij = Xij / max(Xij) untuk seluruh kriteria bertipe Benefit";
+            normFormulaDesc = "rasio skor unit terhadap nilai maksimum kolom untuk seluruh kriteria bertipe Benefit";
         }
 
         doc.add(bodyParagraph(String.format(ID_LOCALE,
                 "Evaluasi ini bertujuan memetakan tingkat kepuasan tamu secara objektif lintas unit pelayanan serta menyusun prioritas perbaikan berbasis skor pada periode %s (%s). "
-                        + "Objek penilaian meliputi %d unit layanan (%s) dengan cakupan %s menggunakan skala Likert 1 (sangat tidak puas) hingga 5 (sangat puas).",
+                        + "Objek penilaian meliputi %d unit layanan (%s) dengan cakupan %s menggunakan skala kepuasan 1 (sangat tidak puas) hingga 5 (sangat puas).",
                 period.periodCode(), period.periodName(), ranked.size(), unitNames, respScope), fBody, 3));
 
         doc.add(bodyParagraph(String.format(ID_LOCALE,
-                "Perhitungan menggunakan integrasi SMART-SAW: metode SMART mengonversi bobot prioritas (skala 1-100) menjadi proporsi bobot ternormalisasi (Wj) berjumlah 1.0000, "
-                        + "sedangkan metode SAW menormalisasi nilai rata-rata unit (%s) dan menjumlahkan hasil kali berbobot menjadi nilai preferensi akhir Vi = Sigma(Wj x Rij) untuk pemeringkatan unit.",
+                "Perhitungan menggunakan integrasi SMART-SAW: metode SMART mengonversi bobot prioritas (skala 1-100) menjadi proporsi bobot ternormalisasi berjumlah 1,0000, "
+                        + "sedangkan metode SAW menormalisasi nilai rata-rata unit menggunakan %s, lalu menjumlahkan hasil perkalian terbobot menjadi nilai preferensi akhir untuk pemeringkatan unit.",
                 normFormulaDesc), fBody, 4));
     }
 
@@ -393,14 +405,14 @@ public class PdfReportService {
             addCell(table, w.criteriaName(), fTd, Element.ALIGN_LEFT, bg);
             addCell(table, w.getAttributeLabel(), fTdBold, Element.ALIGN_CENTER, bg);
             addCell(table, String.valueOf(w.rawWeight()), fTd, Element.ALIGN_RIGHT, bg);
-            addCell(table, NumberFormatUtil.formatDecimal4(w.normalizedWeight()), fTdBold, Element.ALIGN_RIGHT, bg);
+            addCell(table, fmtDec4(w.normalizedWeight()), fTdBold, Element.ALIGN_RIGHT, bg);
             alt = !alt;
         }
         addCell(table, "Total", fTdBold, Element.ALIGN_CENTER, SOFT_BLUE);
         addCell(table, "Akumulasi " + weights.size() + " Kriteria Aktif", fTdBold, Element.ALIGN_LEFT, SOFT_BLUE);
         addCell(table, "-", fTd, Element.ALIGN_CENTER, SOFT_BLUE);
         addCell(table, String.valueOf(sumRaw), fTdBold, Element.ALIGN_RIGHT, SOFT_BLUE);
-        addCell(table, NumberFormatUtil.formatDecimal4(sumNorm), fTdBold, Element.ALIGN_RIGHT, SOFT_BLUE);
+        addCell(table, fmtDec4(sumNorm), fTdBold, Element.ALIGN_RIGHT, SOFT_BLUE);
         table.setSpacingAfter(4);
         doc.add(table);
     }
@@ -443,9 +455,9 @@ public class PdfReportService {
             double[] avgs = d.averagesArray();
             for (int j = 0; j < m; j++) {
                 double v = j < avgs.length ? avgs[j] : 0.0;
-                addCell(table, NumberFormatUtil.formatScore(v), fTd, Element.ALIGN_RIGHT, bg);
+                addCell(table, fmtScore(v), fTd, Element.ALIGN_RIGHT, bg);
             }
-            addCell(table, NumberFormatUtil.formatScore(d.rawMeanXij()), fTdBold, Element.ALIGN_RIGHT, bg);
+            addCell(table, fmtScore(d.rawMeanXij()), fTdBold, Element.ALIGN_RIGHT, bg);
             alt = !alt;
         }
         table.setSpacingAfter(4);
@@ -501,11 +513,11 @@ public class PdfReportService {
             double[] norms = d.normalizedArray();
             for (int j = 0; j < m; j++) {
                 double v = j < norms.length ? norms[j] : 0.0;
-                addCell(table, NumberFormatUtil.formatDecimal4(v), tdTable, Element.ALIGN_RIGHT, bg);
+                addCell(table, fmtDec4(v), tdTable, Element.ALIGN_RIGHT, bg);
             }
-            addCell(table, NumberFormatUtil.formatDecimal4(d.preferenceScore()), tdBoldTable, Element.ALIGN_RIGHT, bg);
+            addCell(table, fmtDec4(d.preferenceScore()), tdBoldTable, Element.ALIGN_RIGHT, bg);
             double deltaTop = d.preferenceScore() - topScore;
-            String deltaStr = i == 0 ? "0.0000" : NumberFormatUtil.formatDecimal4(deltaTop);
+            String deltaStr = i == 0 ? "0,0000" : fmtDec4(deltaTop);
             addCell(table, deltaStr, tdTable, Element.ALIGN_RIGHT, bg);
             addCell(table, formatCriterionFullByCode(weights, d.weakestCriteriaCode()), tdTable, Element.ALIGN_LEFT, bg);
         }
@@ -514,7 +526,7 @@ public class PdfReportService {
     }
 
     private void addBarChartImage(Document doc, SmartSawOutput output) throws Exception {
-        BufferedImage chartImg = ChartFactoryService.createChartImage(output, 720, 235);
+        BufferedImage chartImg = ChartFactoryService.createChartImage(output, 720, 235, true);
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ImageIO.write(chartImg, "png", baos);
         Image pdfImg = Image.getInstance(baos.toByteArray());
@@ -549,12 +561,12 @@ public class PdfReportService {
                 "Kriteria dengan bobot prioritas terbesar adalah %s (%s dari total bobot). "
                         + "Pada kriteria berdaya ungkit tertinggi ini, %s - %s meraih capaian terbaik (%s), sedangkan %s - %s mencatat nilai terendah (%s, terpaut %s poin). "
                         + "Karena porsi bobotnya mendominasi perhitungan, deviasi pada %s langsung menekan skor preferensi %s - %s menjadi %s.",
-                formatCriterionFull(wHigh), formatPercent(wHigh.normalizedWeight()),
-                bestOnHigh.unitCode(), bestOnHigh.unitNameSnapshot(), NumberFormatUtil.formatScore(bestHighVal),
-                worstOnHigh.unitCode(), worstOnHigh.unitNameSnapshot(), NumberFormatUtil.formatScore(worstHighVal),
-                NumberFormatUtil.formatScore(Math.abs(bestHighVal - worstHighVal)),
+                formatCriterionFull(wHigh), fmtPercent(wHigh.normalizedWeight()),
+                bestOnHigh.unitCode(), bestOnHigh.unitNameSnapshot(), fmtScore(bestHighVal),
+                worstOnHigh.unitCode(), worstOnHigh.unitNameSnapshot(), fmtScore(worstHighVal),
+                fmtScore(Math.abs(bestHighVal - worstHighVal)),
                 wHigh.criteriaCode(), worstOnHigh.unitCode(), worstOnHigh.unitNameSnapshot(),
-                NumberFormatUtil.formatDecimal4(worstOnHigh.preferenceScore()));
+                fmtDec4(worstOnHigh.preferenceScore()));
         doc.add(bodyParagraph(textWeight, fBody, 3));
 
         // 4.2 Pola Kelemahan Lintas Unit
@@ -574,11 +586,11 @@ public class PdfReportService {
             if (e.getValue().size() >= 2) {
                 patternBuilder.append(String.format(ID_LOCALE,
                         "kelompok ke-%d berpusat pada %s di %d unit (%s) dengan rata-rata kriteria lintas unit %s (pola lintas unit);",
-                        idx + 1, critFull, e.getValue().size(), unitCodes, NumberFormatUtil.formatScore(avgOnGroupCrit)));
+                        idx + 1, critFull, e.getValue().size(), unitCodes, fmtScore(avgOnGroupCrit)));
             } else {
                 patternBuilder.append(String.format(ID_LOCALE,
                         "%s muncul secara spesifik hanya pada %s (rata-rata lintas unit %s);",
-                        critFull, unitCodes, NumberFormatUtil.formatScore(avgOnGroupCrit)));
+                        critFull, unitCodes, fmtScore(avgOnGroupCrit)));
             }
             idx++;
         }
@@ -604,13 +616,13 @@ public class PdfReportService {
                 "%s - %s menempati peringkat #%d (skor akhir %s, terpaut %s dari %s - %s). "
                         + "Faktor penekan terbesar berasal dari %s (bobot %s) dengan rata-rata %s dibandingkan rata-rata lintas unit %s. "
                         + "Kondisi ini menunjukkan ketidakkonsistenan eksekusi layanan di lapangan yang berpotensi menurunkan persepsi kualitas tamu apabila tidak ditindaklanjuti; "
-                        + "penyebab teknis di tingkat operasional memerlukan penelusuran lanjutan [Verifikasi audit operasional unit terkait].",
+                        + "penelusuran akar penyebab operasional dan evaluasi kepatuhan standar layanan pada unit terkait perlu menjadi agenda utama audit internal.",
                 bottom.unitCode(), bottom.unitNameSnapshot(), bottom.rankPosition(),
-                NumberFormatUtil.formatDecimal4(bottom.preferenceScore()),
-                NumberFormatUtil.formatDecimal4(top.preferenceScore() - bottom.preferenceScore()),
+                fmtDec4(bottom.preferenceScore()),
+                fmtDec4(top.preferenceScore() - bottom.preferenceScore()),
                 top.unitCode(), top.unitNameSnapshot(),
-                weakCritFull, formatPercent(weakWeightObj.normalizedWeight()),
-                NumberFormatUtil.formatScore(weakRaw), NumberFormatUtil.formatScore(weakColAvg));
+                weakCritFull, fmtPercent(weakWeightObj.normalizedWeight()),
+                fmtScore(weakRaw), fmtScore(weakColAvg));
         doc.add(bodyParagraph(textCritical, fBody, 4));
     }
 
@@ -654,7 +666,7 @@ public class PdfReportService {
                     .filter(w -> w.criteriaCode().equalsIgnoreCase(weakCode))
                     .findFirst().orElse(weights.getFirst());
             double currentRaw = findRawScoreByCode(d, weights, weakCode);
-            double targetRaw = computeNextTargetScore(currentRaw, weakWeight);
+            double targetRaw = computeNextTargetScore(currentRaw, d.rankPosition(), weakWeight);
             SawCalculationDetail bestOnCrit = findBestOnCriterion(ranked, weights, weakCode);
             double bestOnCritRaw = findRawScoreByCode(bestOnCrit, weights, weakCode);
             double colAvg = averageCriterionRaw(ranked, weights, weakCode);
@@ -663,23 +675,31 @@ public class PdfReportService {
             String focusText;
             if (weakWeight.isCost()) {
                 focusText = String.format(ID_LOCALE,
-                        "Pengendalian beban %s (terpaut %s dari terbaik %s) [Verifikasi audit operasional unit terkait]",
-                        weakWeight.criteriaName(), NumberFormatUtil.formatScore(gapToBest), bestOnCrit.unitCode());
+                        "Pengendalian beban operasional aspek %s (selisih %s dari unit acuan %s) melalui evaluasi alur kerja dan audit kepatuhan SLA.",
+                        weakWeight.criteriaName(), fmtScore(gapToBest), bestOnCrit.unitCode());
             } else if (d.rankPosition() == ranked.size() || currentRaw < colAvg) {
                 focusText = String.format(ID_LOCALE,
-                        "Intervensi prioritas aspek %s (selisih %s dari terbaik %s; rerata lintas unit %s) [Verifikasi audit operasional unit terkait]",
-                        weakWeight.criteriaName(), NumberFormatUtil.formatScore(gapToBest),
-                        bestOnCrit.unitCode(), NumberFormatUtil.formatScore(colAvg));
+                        "Intervensi prioritas aspek %s (selisih %s dari unit acuan %s; rerata lintas unit %s) melalui audit SOP, pengaturan kapasitas shift, dan pemantauan berkala.",
+                        weakWeight.criteriaName(), fmtScore(gapToBest),
+                        bestOnCrit.unitCode(), fmtScore(colAvg));
+            } else if (d.rankPosition() == 1) {
+                focusText = String.format(ID_LOCALE,
+                        "Pertahankan keunggulan standar layanan dan tingkatkan konsistensi aspek %s pada jam sibuk (di atas rerata lintas unit %s).",
+                        weakWeight.criteriaName(), fmtScore(colAvg));
             } else {
                 focusText = String.format(ID_LOCALE,
-                        "Penguatan konsistensi eksekusi aspek %s di atas rata-rata unit (%s) [Verifikasi audit operasional unit terkait]",
-                        weakWeight.criteriaName(), NumberFormatUtil.formatScore(colAvg));
+                        "Penguatan konsistensi eksekusi aspek %s (di atas rerata lintas unit %s) melalui evaluasi operasional berkala unit terkait.",
+                        weakWeight.criteriaName(), fmtScore(colAvg));
             }
 
+            String targetLabel = weakWeight.isCost()
+                    ? "<= " + fmtScore(targetRaw)
+                    : fmtScore(targetRaw) + " / 5,00";
+
             addCell(table, d.unitCode() + " - " + d.unitNameSnapshot() + " (#" + d.rankPosition() + ")", fTdBold, Element.ALIGN_LEFT, bg);
-            addCell(table, formatCriterionFull(weakWeight) + "\nSkor: " + NumberFormatUtil.formatScore(currentRaw), fTd, Element.ALIGN_LEFT, bg);
+            addCell(table, formatCriterionFull(weakWeight) + "\nSkor: " + fmtScore(currentRaw), fTd, Element.ALIGN_LEFT, bg);
             addCell(table, focusText, fTd, Element.ALIGN_LEFT, bg);
-            addCell(table, NumberFormatUtil.formatScore(targetRaw) + " / 5.00", fTdBold, Element.ALIGN_CENTER, bg);
+            addCell(table, targetLabel, fTdBold, Element.ALIGN_CENTER, bg);
             addCell(table, derivePicTitle(d.unitNameSnapshot()), fTd, Element.ALIGN_LEFT, bg);
             addCell(table, deadlineStr, fTd, Element.ALIGN_CENTER, bg);
             alt = !alt;
@@ -695,11 +715,21 @@ public class PdfReportService {
         return DATE_ID_FMT.format(base.plusDays(30));
     }
 
-    private static double computeNextTargetScore(double currentRaw, PeriodWeight crit) {
+    private static double computeNextTargetScore(double currentRaw, int rankPosition, PeriodWeight crit) {
         if (crit.isCost()) {
-            return Math.max(1.00, currentRaw - 0.35);
+            return Math.max(1.00, roundToStep05(currentRaw - 0.35));
         }
-        return Math.min(5.00, Math.max(currentRaw + 0.30, 4.00));
+        if (rankPosition == 1 || currentRaw >= 4.00) {
+            return Math.min(4.60, Math.max(4.20, roundToStep05(currentRaw + 0.12)));
+        }
+        if (currentRaw < 3.50) {
+            return Math.min(4.00, roundToStep05(currentRaw + 0.50));
+        }
+        return Math.min(4.40, roundToStep05(currentRaw + 0.30));
+    }
+
+    private static double roundToStep05(double v) {
+        return Math.round(v * 20.0) / 20.0;
     }
 
     private static String derivePicTitle(String unitName) {
@@ -835,10 +865,6 @@ public class PdfReportService {
             sum += findRawScoreByCode(d, weights, code);
         }
         return ranked.isEmpty() ? 0.0 : sum / ranked.size();
-    }
-
-    private static String formatPercent(double weightRatio) {
-        return String.format(Locale.US, "%.2f%%", weightRatio * 100.0);
     }
 
     private static void addHeaderCells(PdfPTable table, Font font, String... titles) {
