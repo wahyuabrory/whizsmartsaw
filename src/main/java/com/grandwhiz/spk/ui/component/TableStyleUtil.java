@@ -105,7 +105,7 @@ public final class TableStyleUtil {
 
     public static void styleScrollPane(JScrollPane scrollPane) {
         scrollPane.setMinimumSize(new Dimension(0, 80));
-        scrollPane.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleScrollBorder(scrollPane, ThemePalette.BORDER);
         scrollPane.getViewport().setBackground(ThemePalette.SURFACE);
         scrollPane.getVerticalScrollBar().putClientProperty(
                 FlatClientProperties.STYLE, "trackArc:999;thumbArc:999;width:8");

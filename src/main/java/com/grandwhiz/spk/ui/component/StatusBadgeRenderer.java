@@ -4,7 +4,11 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.grandwhiz.spk.config.ThemePalette;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
+import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -13,17 +17,19 @@ import javax.swing.SwingConstants;
 import javax.swing.table.TableCellRenderer;
 
 /**
- * Renderer badge status pada JTable menggunakan palet Putih-Biru-Netral + teks eksplisit (WCAG 1.4.1).
+ * Renderer badge status berbentuk pil pada JTable menggunakan palet Putih-Biru-Netral + teks eksplisit (WCAG 1.4.1).
  */
 public class StatusBadgeRenderer extends JPanel implements TableCellRenderer {
 
-    private final JLabel badge = new JLabel();
+    private final PillBadgeLabel badge = new PillBadgeLabel();
 
     public StatusBadgeRenderer() {
         setLayout(new GridBagLayout());
         setOpaque(true);
         badge.setHorizontalAlignment(SwingConstants.CENTER);
-        badge.setOpaque(true);
+        badge.setOpaque(false);
+        badge.putClientProperty(FlatClientProperties.STYLE, "font:bold 11");
+        badge.setBorder(BorderFactory.createEmptyBorder(3, 12, 3, 12));
         add(badge);
     }
 
@@ -81,12 +87,38 @@ public class StatusBadgeRenderer extends JPanel implements TableCellRenderer {
             }
         }
 
-        badge.setBackground(bg);
+        badge.setPillColors(bg, borderColor);
         badge.setForeground(fg);
-        badge.putClientProperty(FlatClientProperties.STYLE, "font:bold 11");
-        badge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(borderColor, 1, true),
-                BorderFactory.createEmptyBorder(3, 12, 3, 12)));
         return this;
+    }
+
+    private static final class PillBadgeLabel extends JLabel {
+
+        private Color fillColor = ThemePalette.SURFACE;
+        private Color strokeColor = ThemePalette.BORDER_PRIORITY;
+
+        private void setPillColors(Color fillColor, Color strokeColor) {
+            this.fillColor = fillColor;
+            this.strokeColor = strokeColor;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                float w = getWidth();
+                float h = getHeight();
+                float arc = h - 1f;
+                RoundRectangle2D pill = new RoundRectangle2D.Float(0.5f, 0.5f, w - 1f, h - 1f, arc, arc);
+                g2.setColor(fillColor);
+                g2.fill(pill);
+                g2.setColor(strokeColor);
+                g2.draw(pill);
+            } finally {
+                g2.dispose();
+            }
+            super.paintComponent(g);
+        }
     }
 }

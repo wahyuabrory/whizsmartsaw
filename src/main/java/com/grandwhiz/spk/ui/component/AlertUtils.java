@@ -67,7 +67,10 @@ public final class AlertUtils {
 
     public static Option defaultOption() {
         Option opt = ModalDialog.getDefaultOption();
-        opt.getBorderOption().setBorderWidth(1).setBorderColor(ThemePalette.BORDER_STRONG);
+        opt.getBorderOption()
+                .setRound(16)
+                .setBorderWidth(1)
+                .setBorderColor(ThemePalette.BORDER_STRONG);
         opt.setBackground(ThemePalette.TEXT_PRIMARY);
         return opt;
     }

@@ -19,7 +19,7 @@ public class EmptyStatePanel extends JPanel {
 
     public EmptyStatePanel(String iconName, String title, String message, String actionText, Runnable action) {
         setLayout(new MigLayout("fill, insets 36", "[center]", "[center]"));
-        putClientProperty(FlatClientProperties.STYLE, "arc:10;background:rgb(255,255,255)");
+        RoundedStyleUtil.styleCard(this);
 
         JPanel content = new JPanel(new MigLayout("wrap, insets 10", "[center, 460!]", "[]12[]6[]14[]"));
         content.setOpaque(false);

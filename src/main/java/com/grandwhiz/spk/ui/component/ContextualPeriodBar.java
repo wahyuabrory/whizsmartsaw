@@ -36,7 +36,7 @@ public class ContextualPeriodBar extends JPanel {
 
         periodCombo.setMinimumSize(new Dimension(0, 34));
         periodCombo.setPreferredSize(new Dimension(280, 34));
-        periodCombo.putClientProperty(FlatClientProperties.STYLE, "arc:8;font:12");
+        periodCombo.putClientProperty(FlatClientProperties.STYLE, "arc:10;font:12");
         periodCombo.addActionListener(e -> {
             if (updating) {
                 return;

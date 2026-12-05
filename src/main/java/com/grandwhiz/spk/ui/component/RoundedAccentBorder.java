@@ -23,7 +23,7 @@ public class RoundedAccentBorder extends AbstractBorder {
     private final int accentWidth;
 
     public RoundedAccentBorder() {
-        this(ThemePalette.ACCENT_NAVY, ThemePalette.BORDER, 8, 4);
+        this(ThemePalette.ACCENT_NAVY, ThemePalette.BORDER, RoundedStyleUtil.ARC_SUB_CARD, 4);
     }
 
     public RoundedAccentBorder(Color accentColor, Color borderColor, int arc, int accentWidth) {

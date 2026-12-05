@@ -84,7 +84,7 @@ public class MessageModal extends ModalBorder {
         if (button.isDefaultButton()) {
             button.setIcon(SvgIconUtil.white("check.svg", 14));
             button.putClientProperty(FlatClientProperties.STYLE, "" +
-                    "arc:8;" +
+                    "arc:10;" +
                     "margin:4,16,4,16;" +
                     "borderWidth:0;" +
                     "focusWidth:2;" +
@@ -93,7 +93,7 @@ public class MessageModal extends ModalBorder {
         } else {
             button.setIcon(SvgIconUtil.navy("cancel.svg", 14));
             button.putClientProperty(FlatClientProperties.STYLE, "" +
-                    "arc:8;" +
+                    "arc:10;" +
                     "margin:4,16,4,16;" +
                     "borderWidth:1;" +
                     "focusWidth:2;" +

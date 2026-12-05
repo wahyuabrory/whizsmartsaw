@@ -2,7 +2,6 @@ package com.grandwhiz.spk.ui.component;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.grandwhiz.spk.config.ThemePalette;
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import net.miginfocom.swing.MigLayout;
@@ -19,9 +18,7 @@ public class PageHeaderPanel extends JPanel {
     public PageHeaderPanel(String title, String breadcrumb) {
         setLayout(new MigLayout("fillx, insets 10 16 10 16", "[0, grow][pref!]", "[center]"));
         setMinimumSize(new java.awt.Dimension(0, 0));
-        setBackground(ThemePalette.SURFACE);
-        putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(this);
 
         JLabel lbTitle = new JLabel(title);
         lbTitle.setForeground(ThemePalette.ACCENT_NAVY);

@@ -6,7 +6,6 @@ import com.grandwhiz.spk.model.SmartSawOutput;
 import com.grandwhiz.spk.config.ThemePalette;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import net.miginfocom.swing.MigLayout;
@@ -23,9 +22,7 @@ public class ServiceScoreChartPanel extends JPanel {
     public ServiceScoreChartPanel() {
         setLayout(new MigLayout("wrap, fill, insets 14 16 14 16", "[0, grow, fill]", "[pref!]8[0, grow, fill]"));
         setMinimumSize(new Dimension(0, 200));
-        setBackground(ThemePalette.SURFACE);
-        putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(this);
 
         JLabel lbTitle = new JLabel("Grafik Perbandingan Skor Layanan");
         lbTitle.setForeground(ThemePalette.ACCENT_NAVY);
