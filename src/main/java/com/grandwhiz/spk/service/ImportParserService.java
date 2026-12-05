@@ -43,14 +43,27 @@ import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
- * Parser dan pembuat templat berkas kuesioner berformat {@code .csv} (koma/titik koma)
- * dan {@code .xlsx} (Apache POI) dengan validasi atomik per baris (skor bulat 1-5).
+ * Parser dan pembuat templat berkas kuesioner berformat {@code .csv} dan {@code .xlsx}
+ * dengan kolom dinamis mengikuti seluruh kriteria penilaian aktif (>= 2 kriteria).
  */
 public class ImportParserService {
 
     public static final String[] STANDARD_HEADERS = {
         "respondent_code", "service_unit_code", "C1", "C2", "C3", "C4", "C5"
     };
+
+    public static String[] buildHeaders(List<ServqualCriterion> criteria) {
+        if (criteria == null || criteria.isEmpty()) {
+            return STANDARD_HEADERS.clone();
+        }
+        String[] headers = new String[2 + criteria.size()];
+        headers[0] = "respondent_code";
+        headers[1] = "service_unit_code";
+        for (int i = 0; i < criteria.size(); i++) {
+            headers[2 + i] = criteria.get(i).code();
+        }
+        return headers;
+    }
 
     public ImportPreviewResult parseFile(
             Path filePath,
@@ -117,6 +130,7 @@ public class ImportParserService {
             List<ServiceUnit> activeUnits,
             List<ServqualCriterion> criteria,
             IntConsumer progressCallback) throws IOException {
+        int minCols = 2 + (criteria != null ? criteria.size() : 5);
         List<String[]> rawRows = new ArrayList<>();
         DataFormatter formatter = new DataFormatter();
         try (Workbook workbook = new XSSFWorkbook(inputStream)) {
@@ -130,7 +144,7 @@ public class ImportParserService {
                 if (row == null) {
                     continue;
                 }
-                int cellCount = Math.max(7, row.getLastCellNum());
+                int cellCount = Math.max(minCols, row.getLastCellNum());
                 String[] cells = new String[cellCount];
                 for (int c = 0; c < cellCount; c++) {
                     Cell cell = row.getCell(c);
@@ -145,36 +159,69 @@ public class ImportParserService {
     }
 
     public void writeTemplateCsv(Path targetPath, List<ServiceUnit> activeUnits) throws IOException {
+        writeTemplateCsv(targetPath, activeUnits, defaultFiveCriteria());
+    }
+
+    public void writeTemplateCsv(
+            Path targetPath,
+            List<ServiceUnit> activeUnits,
+            List<ServqualCriterion> activeCriteria) throws IOException {
         if (targetPath.getParent() != null) {
             Files.createDirectories(targetPath.getParent());
         }
-        CSVFormat format = CSVFormat.DEFAULT.builder().setHeader(STANDARD_HEADERS).build();
+        String[] headers = buildHeaders(activeCriteria);
+        CSVFormat format = CSVFormat.DEFAULT.builder().setHeader(headers).build();
         try (var writer = Files.newBufferedWriter(targetPath, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, format)) {
-            int r = 1;
             for (ServiceUnit unit : activeUnits) {
-                printer.printRecord("R" + String.format("%02d", r), unit.code(), 4, 5, 4, 4, 5);
+                Object[] record = new Object[headers.length];
+                record[0] = "R01";
+                record[1] = unit.code();
+                for (int j = 0; j < activeCriteria.size(); j++) {
+                    record[2 + j] = 4;
+                }
+                printer.printRecord(record);
             }
         }
     }
 
     public void writeTemplateXlsx(Path targetPath, List<ServiceUnit> activeUnits) throws IOException {
-        List<String[]> sampleRows = new ArrayList<>();
-        for (ServiceUnit unit : activeUnits) {
-            sampleRows.add(new String[]{"R01", unit.code(), "4", "5", "4", "4", "5"});
-        }
-        writeRowsToXlsx(targetPath, "Data_Kuesioner", STANDARD_HEADERS, sampleRows, activeUnits);
+        writeTemplateXlsx(targetPath, activeUnits, defaultFiveCriteria());
     }
 
-    /**
-     * Mengonversi berkas CSV standar (misalnya data BAB IV 50 responden) menjadi berkas .xlsx siap impor.
-     */
+    public void writeTemplateXlsx(
+            Path targetPath,
+            List<ServiceUnit> activeUnits,
+            List<ServqualCriterion> activeCriteria) throws IOException {
+        String[] headers = buildHeaders(activeCriteria);
+        List<String[]> sampleRows = new ArrayList<>();
+        for (ServiceUnit unit : activeUnits) {
+            String[] row = new String[headers.length];
+            row[0] = "R01";
+            row[1] = unit.code();
+            for (int j = 0; j < activeCriteria.size(); j++) {
+                row[2 + j] = "4";
+            }
+            sampleRows.add(row);
+        }
+        writeRowsToXlsx(targetPath, "Data_Kuesioner", headers, sampleRows, activeUnits, activeCriteria);
+    }
+
     public void convertCsvToXlsx(Path csvPath, Path xlsxTarget, List<ServiceUnit> activeUnits) throws IOException {
+        convertCsvToXlsx(csvPath, xlsxTarget, activeUnits, defaultFiveCriteria());
+    }
+
+    public void convertCsvToXlsx(
+            Path csvPath,
+            Path xlsxTarget,
+            List<ServiceUnit> activeUnits,
+            List<ServqualCriterion> criteria) throws IOException {
         String content = Files.readString(csvPath, StandardCharsets.UTF_8);
         if (!content.isEmpty() && content.charAt(0) == '\uFEFF') {
             content = content.substring(1);
         }
         char delimiter = detectDelimiter(content);
+        String[] headers = buildHeaders(criteria);
         List<String[]> rows = new ArrayList<>();
         CSVFormat format = CSVFormat.DEFAULT.builder()
                 .setDelimiter(delimiter)
@@ -188,14 +235,14 @@ public class ImportParserService {
                     first = false;
                     continue;
                 }
-                String[] arr = new String[7];
-                for (int i = 0; i < 7; i++) {
+                String[] arr = new String[headers.length];
+                for (int i = 0; i < headers.length; i++) {
                     arr[i] = i < rec.size() ? rec.get(i).trim() : "";
                 }
                 rows.add(arr);
             }
         }
-        writeRowsToXlsx(xlsxTarget, "Kuesioner_BAB4", STANDARD_HEADERS, rows, activeUnits);
+        writeRowsToXlsx(xlsxTarget, "Kuesioner_BAB4", headers, rows, activeUnits, criteria);
     }
 
     private void writeRowsToXlsx(
@@ -203,7 +250,8 @@ public class ImportParserService {
             String sheetName,
             String[] headers,
             List<String[]> dataRows,
-            List<ServiceUnit> activeUnits) throws IOException {
+            List<ServiceUnit> activeUnits,
+            List<ServqualCriterion> activeCriteria) throws IOException {
         if (targetPath.getParent() != null) {
             Files.createDirectories(targetPath.getParent());
         }
@@ -234,7 +282,7 @@ public class ImportParserService {
                 Row row = sheet.createRow(rIdx++);
                 row.createCell(0).setCellValue(data[0]);
                 row.createCell(1).setCellValue(data[1]);
-                for (int c = 2; c < 7; c++) {
+                for (int c = 2; c < headers.length; c++) {
                     Cell cell = row.createCell(c);
                     cell.setCellValue(Integer.parseInt(data[c].trim()));
                     cell.setCellStyle(intStyle);
@@ -245,11 +293,18 @@ public class ImportParserService {
                 sheet.setColumnWidth(c, Math.max(sheet.getColumnWidth(c) + 512, 3200));
             }
 
-            // Sheet panduan referensi unit aktif
             Sheet infoSheet = wb.createSheet("Panduan_Format");
-            infoSheet.createRow(0).createCell(0).setCellValue("Kolom wajib pada Sheet 1: respondent_code, service_unit_code, C1, C2, C3, C4, C5");
-            infoSheet.createRow(1).createCell(0).setCellValue("Nilai C1-C5 wajib berupa bilangan bulat skala 1 sampai 5.");
+            infoSheet.createRow(0).createCell(0).setCellValue("Kolom wajib Sheet 1: " + String.join(", ", headers));
+            infoSheet.createRow(1).createCell(0).setCellValue("Nilai tiap kriteria wajib bilangan bulat skala 1 sampai 5.");
             int infoRow = 3;
+            infoSheet.createRow(infoRow++).createCell(0).setCellValue("Daftar Kriteria Penilaian Aktif:");
+            for (ServqualCriterion crit : activeCriteria) {
+                Row r = infoSheet.createRow(infoRow++);
+                r.createCell(0).setCellValue(crit.code());
+                r.createCell(1).setCellValue(crit.name());
+                r.createCell(2).setCellValue(crit.getAttributeLabel());
+            }
+            infoRow++;
             infoSheet.createRow(infoRow++).createCell(0).setCellValue("Daftar Kode Unit Pelayanan Aktif:");
             for (ServiceUnit unit : activeUnits) {
                 Row r = infoSheet.createRow(infoRow++);
@@ -258,6 +313,7 @@ public class ImportParserService {
             }
             infoSheet.autoSizeColumn(0);
             infoSheet.autoSizeColumn(1);
+            infoSheet.autoSizeColumn(2);
 
             try (OutputStream os = Files.newOutputStream(targetPath)) {
                 wb.write(os);
@@ -275,8 +331,8 @@ public class ImportParserService {
         if (rawRows.size() < 2) {
             throw new ValidationException("Berkas harus memuat baris header dan minimal 1 baris data.");
         }
-        if (criteria == null || criteria.size() != 5) {
-            throw new ValidationException("Master lima aspek penilaian (C1-C5) belum tersedia.");
+        if (criteria == null || criteria.size() < 2) {
+            throw new ValidationException("Minimal dua kriteria penilaian aktif wajib tersedia.");
         }
 
         Map<String, ServiceUnit> unitByCode = new HashMap<>();
@@ -285,7 +341,7 @@ public class ImportParserService {
         }
 
         String[] header = rawRows.get(0);
-        ColumnIndex colIdx = resolveColumnIndices(header);
+        ColumnIndex colIdx = resolveColumnIndices(header, criteria);
 
         List<ImportRowEntry> allRows = new ArrayList<>();
         List<ImportRowEntry> validRows = new ArrayList<>();
@@ -293,6 +349,7 @@ public class ImportParserService {
         Set<String> seenPairs = new HashSet<>();
         Set<String> uniqueRespondents = new LinkedHashSet<>();
 
+        int m = criteria.size();
         int dataTotal = rawRows.size() - 1;
         for (int i = 1; i < rawRows.size(); i++) {
             int excelLine = i + 1;
@@ -314,8 +371,8 @@ public class ImportParserService {
                 }
             }
 
-            int[] scores = new int[5];
-            for (int j = 0; j < 5; j++) {
+            int[] scores = new int[m];
+            for (int j = 0; j < m; j++) {
                 String rawScore = getCell(row, colIdx.criteriaIndices[j]).trim();
                 Integer parsed = parseStrictLikertInteger(rawScore);
                 if (parsed == null) {
@@ -328,7 +385,7 @@ public class ImportParserService {
             boolean valid = rowErrors.isEmpty();
             String errText = valid ? "" : ("Baris " + excelLine + ": " + String.join("; ", rowErrors));
             ImportRowEntry entry = new ImportRowEntry(
-                    excelLine, respCode, unitCode, scores[0], scores[1], scores[2], scores[3], scores[4], valid, errText);
+                    excelLine, respCode, unitCode, scores, valid, errText);
             allRows.add(entry);
             if (valid) {
                 validRows.add(entry);
@@ -345,7 +402,7 @@ public class ImportParserService {
         return new ImportPreviewResult(sourceType, fileName, allRows, validRows, errors, uniqueRespondents.size());
     }
 
-    private static ColumnIndex resolveColumnIndices(String[] header) {
+    private static ColumnIndex resolveColumnIndices(String[] header, List<ServqualCriterion> criteria) {
         Map<String, Integer> map = new HashMap<>();
         for (int i = 0; i < header.length; i++) {
             String key = header[i] == null ? "" : header[i].trim().toLowerCase();
@@ -357,16 +414,25 @@ public class ImportParserService {
             throw new ValidationException(
                     "Header berkas wajib memuat kolom respondent_code dan service_unit_code (atau unit_code).");
         }
-        int[] critIdx = new int[5];
-        for (int j = 0; j < 5; j++) {
-            String key = "c" + (j + 1);
+        int[] critIdx = new int[criteria.size()];
+        for (int j = 0; j < criteria.size(); j++) {
+            String key = criteria.get(j).code().trim().toLowerCase();
             Integer idx = map.get(key);
             if (idx == null) {
-                throw new ValidationException("Header berkas tidak memiliki kolom kriteria C" + (j + 1) + ".");
+                throw new ValidationException("Header berkas tidak memiliki kolom kriteria " + criteria.get(j).code() + ".");
             }
             critIdx[j] = idx;
         }
         return new ColumnIndex(respIdx, unitIdx, critIdx);
+    }
+
+    private static List<ServqualCriterion> defaultFiveCriteria() {
+        return List.of(
+                new ServqualCriterion(1, "C1", "Tangibles (Bukti Fisik)", "BENEFIT", ""),
+                new ServqualCriterion(2, "C2", "Reliability (Keandalan)", "BENEFIT", ""),
+                new ServqualCriterion(3, "C3", "Responsiveness (Daya Tanggap)", "BENEFIT", ""),
+                new ServqualCriterion(4, "C4", "Assurance (Jaminan)", "BENEFIT", ""),
+                new ServqualCriterion(5, "C5", "Empathy (Empati)", "BENEFIT", ""));
     }
 
     private static Integer firstMatch(Map<String, Integer> map, String... candidates) {
@@ -383,7 +449,6 @@ public class ImportParserService {
             return null;
         }
         String clean = raw.trim();
-        // Menerima angka bulat string ("4") maupun format Excel ("4.0" -> 4), tetapi menolak desimal non-bulat (4.5)
         try {
             if (clean.matches("[1-5]")) {
                 return Integer.parseInt(clean);

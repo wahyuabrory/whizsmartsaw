@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Layanan pengelolaan master unit pelayanan, tampilan 5 dimensi SERVQUAL terkunci,
- * dan uraian aspek kuesioner (Tabel 4.11 KF-03 & KF-04).
+ * Layanan pengelolaan master unit pelayanan, kriteria fleksibel Benefit/Cost dengan bobot bawaan,
+ * dan uraian aspek kuesioner (Iterasi 2: EV-01, EV-02, EV-03).
  */
 public class MasterDataService {
 
@@ -31,8 +31,89 @@ public class MasterDataService {
         return masterDataRepository.findActiveUnits();
     }
 
-    public List<ServqualCriterion> listCriteria() {
+    public List<ServqualCriterion> listAllCriteria() {
         return masterDataRepository.findAllCriteria();
+    }
+
+    public List<ServqualCriterion> listActiveCriteria() {
+        return masterDataRepository.findActiveCriteria();
+    }
+
+    /**
+     * Mengembalikan daftar kriteria aktif terurut untuk proses perhitungan dan impor.
+     */
+    public List<ServqualCriterion> listCriteria() {
+        return masterDataRepository.findActiveCriteria();
+    }
+
+    public ServqualCriterion createCriterion(
+            String code,
+            String name,
+            String attributeType,
+            int defaultWeight,
+            int sortOrder,
+            String description) {
+        AuthorizationGuard.requireAdmin();
+        String normCode = validateCriterionCode(code);
+        String normName = validateCriterionName(name);
+        String normAttr = validateAttributeType(attributeType);
+        validateDefaultWeight(defaultWeight);
+        if (masterDataRepository.findCriterionByCode(normCode).isPresent()) {
+            throw new ValidationException("Kode kriteria '" + normCode + "' sudah digunakan.");
+        }
+        int safeOrder = Math.max(1, sortOrder);
+        ServqualCriterion created = masterDataRepository.saveCriterion(
+                normCode, normName, normAttr, defaultWeight, safeOrder,
+                description == null ? "" : description.trim());
+        AppEventBus.publish(EventType.CRITERIA_UPDATED);
+        AppEventBus.publish(EventType.ALTERNATIVES_UPDATED);
+        return created;
+    }
+
+    public ServqualCriterion updateCriterion(
+            long criterionId,
+            String code,
+            String name,
+            String attributeType,
+            int defaultWeight,
+            int sortOrder,
+            String description) {
+        AuthorizationGuard.requireAdmin();
+        ServqualCriterion existing = masterDataRepository.findCriterionById(criterionId)
+                .orElseThrow(() -> new ValidationException("Kriteria penilaian tidak ditemukan."));
+        String normCode = validateCriterionCode(code);
+        String normName = validateCriterionName(name);
+        String normAttr = validateAttributeType(attributeType);
+        validateDefaultWeight(defaultWeight);
+
+        if (!existing.code().equalsIgnoreCase(normCode)
+                && masterDataRepository.findCriterionByCode(normCode).isPresent()) {
+            throw new ValidationException("Kode kriteria '" + normCode + "' sudah digunakan kriteria lain.");
+        }
+        int safeOrder = Math.max(1, sortOrder);
+        ServqualCriterion updated = masterDataRepository.updateCriterion(
+                criterionId, normCode, normName, normAttr, defaultWeight, safeOrder,
+                description == null ? "" : description.trim());
+        AppEventBus.publish(EventType.CRITERIA_UPDATED);
+        AppEventBus.publish(EventType.ALTERNATIVES_UPDATED);
+        return updated;
+    }
+
+    public boolean toggleCriterionActive(long criterionId, boolean active) {
+        AuthorizationGuard.requireAdmin();
+        ServqualCriterion target = masterDataRepository.findCriterionById(criterionId)
+                .orElseThrow(() -> new ValidationException("Kriteria penilaian tidak ditemukan."));
+        if (!active && target.active()) {
+            int activeCount = masterDataRepository.countActiveCriteria();
+            if (activeCount <= 2) {
+                throw new ValidationException("Minimal dua kriteria penilaian harus tetap berstatus Aktif.");
+            }
+        }
+        boolean usedInFinal = masterDataRepository.isCriterionReferencedInFinalSnapshot(criterionId);
+        masterDataRepository.setCriterionActive(criterionId, active);
+        AppEventBus.publish(EventType.CRITERIA_UPDATED);
+        AppEventBus.publish(EventType.ALTERNATIVES_UPDATED);
+        return usedInFinal;
     }
 
     public List<QuestionnaireItemView> listQuestionnaireItems(Long filterUnitId) {
@@ -94,6 +175,45 @@ public class MasterDataService {
         }
         masterDataRepository.updateQuestionnaireItemStatement(itemId, aspectStatement.trim());
         AppEventBus.publish(EventType.ALTERNATIVES_UPDATED);
+    }
+
+    private static String validateCriterionCode(String code) {
+        if (code == null || code.isBlank()) {
+            throw new ValidationException("Kode kriteria wajib diisi (contoh: C6).");
+        }
+        String norm = code.trim().toUpperCase();
+        if (!norm.matches("[A-Z0-9_-]{2,8}")) {
+            throw new ValidationException("Kode kriteria harus 2-8 karakter huruf kapital/angka (misalnya C1..C9).");
+        }
+        return norm;
+    }
+
+    private static String validateCriterionName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new ValidationException("Nama kriteria penilaian wajib diisi.");
+        }
+        String trimmed = name.trim();
+        if (trimmed.length() > 100) {
+            throw new ValidationException("Nama kriteria maksimal 100 karakter.");
+        }
+        return trimmed;
+    }
+
+    private static String validateAttributeType(String attr) {
+        if (attr == null) {
+            throw new ValidationException("Sifat kriteria (Benefit / Cost) wajib dipilih.");
+        }
+        String up = attr.trim().toUpperCase();
+        if (!"BENEFIT".equals(up) && !"COST".equals(up)) {
+            throw new ValidationException("Sifat kriteria harus BENEFIT atau COST.");
+        }
+        return up;
+    }
+
+    private static void validateDefaultWeight(int weight) {
+        if (weight < 1 || weight > 100) {
+            throw new ValidationException("Bobot bawaan kriteria harus bilangan bulat antara 1 sampai 100.");
+        }
     }
 
     private static String validateUnitCode(String code) {

@@ -5,6 +5,7 @@ import com.grandwhiz.spk.model.ImportPreviewResult;
 import com.grandwhiz.spk.model.PeriodComparisonRow;
 import com.grandwhiz.spk.model.PeriodStatus;
 import com.grandwhiz.spk.model.PeriodWeight;
+import com.grandwhiz.spk.model.SawCalculationCriterionValue;
 import com.grandwhiz.spk.model.SawCalculationDetail;
 import com.grandwhiz.spk.model.SawCalculationRun;
 import com.grandwhiz.spk.model.ServiceUnit;
@@ -32,8 +33,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Layanan orkestrasi evaluasi periode, pembobotan SMART periodik, entri/impor kuesioner,
- * perhitungan & finalisasi SMART-SAW, perbandingan riwayat FINAL, serta simulasi bobot in-memory.
+ * Layanan orkestrasi evaluasi periode, pewarisan dan penyesuaian bobot SMART,
+ * entri/impor kuesioner kriteria dinamis, perhitungan & finalisasi SMART-SAW, serta perbandingan FINAL.
  */
 public class EvaluationService {
 
@@ -62,6 +63,10 @@ public class EvaluationService {
 
     public List<EvaluationPeriod> listFinalPeriods() {
         return periodRepository.findFinalPeriods();
+    }
+
+    public int countFinalPeriods() {
+        return periodRepository.countFinalPeriods();
     }
 
     public Optional<EvaluationPeriod> findPeriodById(long periodId) {
@@ -102,25 +107,44 @@ public class EvaluationService {
 
     public List<PeriodWeight> listPeriodWeights(long periodId) {
         List<PeriodWeight> stored = periodRepository.findWeightsByPeriodId(periodId);
-        if (!stored.isEmpty()) {
+        List<ServqualCriterion> activeCriteria = masterDataRepository.findActiveCriteria();
+        if (stored.size() == activeCriteria.size() && !stored.isEmpty()) {
             return stored;
         }
-        List<ServqualCriterion> criteria = masterDataRepository.findAllCriteria();
-        List<PeriodWeight> fallback = new ArrayList<>(criteria.size());
-        for (ServqualCriterion c : criteria) {
-            fallback.add(new PeriodWeight(0L, periodId, c.id(), c.code(), c.name(), 20, 0.20));
+        if (activeCriteria.size() >= 2) {
+            int[] raw = new int[activeCriteria.size()];
+            Map<Long, Integer> storedMap = new LinkedHashMap<>();
+            for (PeriodWeight pw : stored) {
+                storedMap.put(pw.criteriaId(), pw.rawWeight());
+            }
+            for (int i = 0; i < activeCriteria.size(); i++) {
+                ServqualCriterion c = activeCriteria.get(i);
+                raw[i] = storedMap.getOrDefault(c.id(), c.defaultWeight());
+            }
+            return calculator.normalizeWeights(periodId, activeCriteria, raw);
         }
-        return fallback;
+        return stored;
     }
 
     public List<PeriodWeight> savePeriodWeights(long periodId, int[] rawWeights1to100) {
         AuthorizationGuard.requireAdmin();
         requireEditablePeriod(periodId);
-        List<ServqualCriterion> criteria = masterDataRepository.findAllCriteria();
-        List<PeriodWeight> normalized = calculator.normalizeWeights(periodId, criteria, rawWeights1to100);
+        List<ServqualCriterion> activeCriteria = masterDataRepository.findActiveCriteria();
+        List<PeriodWeight> normalized = calculator.normalizeWeights(periodId, activeCriteria, rawWeights1to100);
         List<PeriodWeight> saved = periodRepository.saveWeights(periodId, normalized);
         AppEventBus.publish(EventType.CRITERIA_UPDATED);
         return saved;
+    }
+
+    /**
+     * Menyalin kembali seluruh nilai bobot bawaan dari master kriteria ke periode DRAFT terkait (EV-03).
+     */
+    public List<PeriodWeight> copyDefaultWeightsToDraft(long periodId) {
+        AuthorizationGuard.requireAdmin();
+        requireEditablePeriod(periodId);
+        List<PeriodWeight> reset = periodRepository.resetPeriodWeightsToDefault(periodId);
+        AppEventBus.publish(EventType.CRITERIA_UPDATED);
+        return reset;
     }
 
     public List<UnitCompletenessSummary> getUnitCompleteness(long periodId) {
@@ -143,12 +167,16 @@ public class EvaluationService {
             throw new ValidationException("Kode responden wajib diisi (contoh: R51).");
         }
         String normResp = respondentCode.trim().toUpperCase();
-        List<ServqualCriterion> criteria = masterDataRepository.findAllCriteria();
-        if (criteria.size() != 5 || scores1to5 == null || scores1to5.length != 5) {
-            throw new ValidationException("Kelima skor aspek penilaian (C1-C5) wajib diisi.");
+        List<ServqualCriterion> criteria = masterDataRepository.findActiveCriteria();
+        if (criteria.size() < 2) {
+            throw new ValidationException("Minimal dua kriteria penilaian aktif wajib tersedia.");
+        }
+        if (scores1to5 == null || scores1to5.length != criteria.size()) {
+            throw new ValidationException(
+                    "Seluruh skor kriteria aktif (" + criteria.size() + " aspek) wajib diisi.");
         }
         Map<Long, Integer> scoreMap = new LinkedHashMap<>();
-        for (int j = 0; j < 5; j++) {
+        for (int j = 0; j < criteria.size(); j++) {
             int val = scores1to5[j];
             if (val < 1 || val > 5) {
                 throw new ValidationException(
@@ -175,7 +203,7 @@ public class EvaluationService {
         for (ServiceUnit u : activeUnits) {
             unitIdByCode.put(u.code().toUpperCase(), u.id());
         }
-        List<ServqualCriterion> criteria = masterDataRepository.findAllCriteria();
+        List<ServqualCriterion> criteria = masterDataRepository.findActiveCriteria();
         surveyRepository.saveImportedBatch(
                 periodId, preview.sourceType(), preview.validRows(), unitIdByCode, criteria);
         AppEventBus.publish(EventType.SCORES_UPDATED);
@@ -190,7 +218,8 @@ public class EvaluationService {
     }
 
     /**
-     * Memeriksa prasyarat lengkap perhitungan SMART-SAW dan menjalankan eksekusi/finalisasi transaksional.
+     * Memeriksa prasyarat lengkap perhitungan SMART-SAW (>= 2 unit, >= 2 kriteria aktif, bobot, responden)
+     * dan menjalankan eksekusi/finalisasi transaksional lengkap beserta snapshot kriteria dinamis.
      */
     public SmartSawOutput executeCalculation(long periodId, boolean finalizePeriod, String notes) {
         User actor = AuthorizationGuard.requireAdmin();
@@ -201,9 +230,14 @@ public class EvaluationService {
             throw new ValidationException("Minimal dua unit layanan aktif diperlukan untuk menjalankan penilaian.");
         }
 
-        List<PeriodWeight> weights = periodRepository.findWeightsByPeriodId(periodId);
-        if (weights.size() != 5) {
-            throw new ValidationException("Bobot prioritas (C1-C5) untuk periode " + period.periodCode() + " belum disimpan.");
+        List<ServqualCriterion> activeCriteria = masterDataRepository.findActiveCriteria();
+        if (activeCriteria.size() < 2) {
+            throw new ValidationException("Minimal dua kriteria penilaian aktif diperlukan untuk menjalankan perhitungan.");
+        }
+
+        List<PeriodWeight> weights = listPeriodWeights(periodId);
+        if (weights.size() < 2) {
+            throw new ValidationException("Bobot prioritas kriteria untuk periode " + period.periodCode() + " belum siap.");
         }
 
         List<UnitCompletenessSummary> completeness = surveyRepository.findUnitCompleteness(periodId);
@@ -219,7 +253,7 @@ public class EvaluationService {
                             + String.join(", ", incompleteUnits));
         }
 
-        List<UnitRawAggregate> rawAggregates = surveyRepository.findAggregatedMatrix(periodId);
+        List<UnitRawAggregate> rawAggregates = surveyRepository.findAggregatedMatrix(periodId, activeCriteria);
         SawCalculationRun draftMeta = new SawCalculationRun(
                 0L, periodId, actor.id(), actor.fullName(), Instant.now(), finalizePeriod, notes);
         SmartSawOutput calculated = calculator.calculate(rawAggregates, weights, draftMeta);
@@ -267,24 +301,55 @@ public class EvaluationService {
         if (details.isEmpty()) {
             return Optional.empty();
         }
-        List<PeriodWeight> weights = listPeriodWeights(periodId);
-        double[] colMax = new double[5];
+
+        List<PeriodWeight> weights = reconstructWeightsSnapshot(periodId, details.getFirst());
+        int m = weights.size();
+        double[] colExtremes = new double[m];
+        for (int j = 0; j < m; j++) {
+            colExtremes[j] = weights.get(j).isCost() ? Double.MAX_VALUE : 0.0;
+        }
         for (SawCalculationDetail d : details) {
             double[] avgs = d.averagesArray();
-            for (int j = 0; j < 5; j++) {
-                if (avgs[j] > colMax[j]) {
-                    colMax[j] = avgs[j];
+            for (int j = 0; j < Math.min(m, avgs.length); j++) {
+                if (weights.get(j).isCost()) {
+                    if (avgs[j] > 0.0 && avgs[j] < colExtremes[j]) {
+                        colExtremes[j] = avgs[j];
+                    }
+                } else if (avgs[j] > colExtremes[j]) {
+                    colExtremes[j] = avgs[j];
                 }
             }
         }
         double avgVi = details.stream().mapToDouble(SawCalculationDetail::preferenceScore).average().orElse(0.0);
-        return Optional.of(new SmartSawOutput(run, weights, colMax, details, avgVi));
+        return Optional.of(new SmartSawOutput(run, weights, colExtremes, details, avgVi));
+    }
+
+    private List<PeriodWeight> reconstructWeightsSnapshot(long periodId, SawCalculationDetail sample) {
+        if (!sample.criterionValues().isEmpty()) {
+            List<PeriodWeight> snapshotWeights = new ArrayList<>(sample.criterionValues().size());
+            for (SawCalculationCriterionValue cv : sample.criterionValues()) {
+                snapshotWeights.add(new PeriodWeight(
+                        0L,
+                        periodId,
+                        cv.criteriaId(),
+                        cv.criteriaCode(),
+                        cv.criteriaName(),
+                        cv.attributeType(),
+                        cv.rawWeight(),
+                        cv.normalizedWeight()));
+            }
+            return snapshotWeights;
+        }
+        return listPeriodWeights(periodId);
     }
 
     /**
-     * Membandingkan hasil dua periode FINAL secara berdampingan.
+     * Membandingkan hasil dua periode FINAL yang berbeda secara berdampingan (EV-05).
      */
     public List<PeriodComparisonRow> compareFinalPeriods(long firstPeriodId, long secondPeriodId) {
+        if (firstPeriodId == secondPeriodId) {
+            throw new ValidationException("Pilih dua periode berstatus FINAL yang berbeda untuk dibandingkan.");
+        }
         SmartSawOutput outA = loadStoredOutput(firstPeriodId)
                 .orElseThrow(() -> new ValidationException("Hasil resmi periode pertama belum tersedia."));
         SmartSawOutput outB = loadStoredOutput(secondPeriodId)
