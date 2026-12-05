@@ -13,23 +13,24 @@ Before a portable Windows build, check the JAR name in `scripts/build-portable-e
 ## Architecture and runtime boundaries
 
 - **Service boundary and RBAC.** Route UI calls through `ServiceRegistry.getInstance()` rather than repositories. Enforce authorization in services with `AuthorizationGuard.requireAdmin()` or `requireLoggedIn()` as appropriate. `SidebarPanel` controls visibility, not authorization.
-- **Panel lifecycle.** Register `AppEventBus` listeners through `BaseForm.subscribeEvent(...)` so `FormRegistry.clear()` can dispose them when navigation returns to login. Read `BaseForm`, `FormRegistry`, and `NavigationManager` in `ui/shell` for panel or navigation changes.
+- **Panel lifecycle.** Register `AppEventBus` listeners through `BaseForm.subscribeEvent(...)` so `FormRegistry.clear()` can dispose them when navigation returns to login. Read `BaseForm`, `FormRegistry`, and `NavigationManager` in `ui/shell` for panel or navigation changes. Reuse `ContextualPeriodBar` on panels that act on the active period.
 - **Database configuration.** For startup or connection changes, read `MainApp.main`, `AppConfig.getDbConfigPath`, and `DatabaseConfig.fromAppConfig`. The JVM property `spk.db.config` selects the properties file; `SPK_DB_*` variables can override its connection settings.
 
 ## MySQL and survey results
 
-- **Schema changes.** Read `src/main/resources/db/migration/V1__init_mysql_schema.sql` and `repository/FlywayMigrator.java`. Leave applied migrations unchanged and use the next available Flyway version.
-- **Calculations and finalization.** Read `SmartSawCalculator` for weighting and ranking, and `EvaluationService.executeCalculation` for validation, saving runs, and locking periods. Historical reports use saved calculation runs and details. Read `CalculationRepository` and `EvaluationService` before changing how results are persisted or loaded.
-- **Survey imports.** Read `ImportParserService` and `ImportParserServiceTest` before changing CSV or XLSX parsing or templates. `EvaluationService.applyImportResult` rejects a preview with errors.
+- **Schema changes.** Read `V*__*.sql` in `src/main/resources/db/migration` and `repository/FlywayMigrator.java`. Leave applied migrations unchanged and use the next available Flyway version. Before using an older MySQL schema, check the [upgrade warning](README.md#run-from-source).
+- **Criteria and weights.** Read `MasterDataService` when changing active criteria and `PeriodRepository` when changing how periods inherit default weights. Use the active criteria in their configured order for draft inputs. Keep finalized weights independent of later master-data edits.
+- **Calculations and reports.** Read `SmartSawCalculator` for BENEFIT and COST normalization and ranking. Read `EvaluationService.executeCalculation`, `loadStoredOutput`, and `CalculationRepository` for finalization and saved criterion snapshots. Use stored results for historical reports. Read `PeriodComparisonPanel` for FINAL-only comparisons and `ReportExportPanel` and `PdfReportService` for PDF export.
+- **Survey imports.** Read `ImportParserService` and `ImportParserServiceTest` before changing CSV or XLSX parsing or templates. Templates follow the active criteria. `EvaluationService.applyImportResult` rejects a preview with errors.
 
 ## Testing invariants
 
-- **Database test isolation.** `MySqlRepositoryIntegrationTest` reads the app's database config, applies Flyway migrations, and deletes rows for its test period. Run it only against an explicitly configured disposable schema. `@TempDir` does not isolate the database.
-- **Fixtures and state.** Check `V2__seed_master_data.sql` for seeded accounts and `ImportParserServiceTest` before changing the sample workbook. Reset any `SessionContext`, `AppEventBus`, or `FormRegistry` state a test uses.
+- **Database test isolation.** `MySqlRepositoryIntegrationTest` reads the app's database config, applies Flyway migrations, and deletes test periods and criteria. Run it only against an explicitly configured disposable schema. `@TempDir` does not isolate the database.
+- **Fixtures and state.** Check `V2__seed_master_data.sql` for seeded accounts. Run the workbook conversion case in `ImportParserServiceTest` from a disposable source copy if the input CSV is present. It writes to `samples/`. Reset any `SessionContext`, `AppEventBus`, or `FormRegistry` state a test uses.
 
 ## Language and UI conventions
 
-Write all user-facing labels, `ValidationException` messages, and Javadoc comments in Indonesian. Reuse `ThemePalette`, `FlatLaf.properties`, `SvgIconUtil` for icons under `src/main/resources/icons/`, `ModalDialog` with `ModalBorder` or `MessageModal`, and `AlertUtils.getOptionAlert()` for dialogs and toasts.
+Write all user-facing labels, `ValidationException` messages, and Javadoc comments in Indonesian. Reuse `ThemePalette` and `FlatLaf.properties` for styling, `RoundedStyleUtil` for cards and badges, `SvgIconUtil` for icons, and `AlertUtils` for messages and confirmations.
 
 ## Commit messages
 
