@@ -46,11 +46,30 @@ public final class AppConfig {
     }
 
     public Path getReportDirectory() {
-        return Path.of(props.getProperty("report.dir", "./reports")).toAbsolutePath().normalize();
+        String customSys = System.getProperty("spk.report.dir");
+        if (customSys != null && !customSys.isBlank()) {
+            return Path.of(customSys).toAbsolutePath().normalize();
+        }
+        String configured = props.getProperty("report.dir", "").trim();
+        if (!configured.isEmpty()
+                && !"downloads".equalsIgnoreCase(configured)
+                && !"./reports".equalsIgnoreCase(configured)) {
+            return Path.of(configured).toAbsolutePath().normalize();
+        }
+        Path userHome = Path.of(System.getProperty("user.home", "."));
+        Path downloads = userHome.resolve("Downloads");
+        if (Files.isDirectory(downloads)) {
+            return downloads.toAbsolutePath().normalize();
+        }
+        return userHome.toAbsolutePath().normalize();
     }
 
     public String getLogoClasspath() {
         return props.getProperty("logo.classpath", "/images/Logo.png");
+    }
+
+    public String getPdfHotelLogoClasspath() {
+        return props.getProperty("hotel.logo.classpath", "/images/hotel_logo_pdf.png");
     }
 
     public Path getDbConfigPath() {
