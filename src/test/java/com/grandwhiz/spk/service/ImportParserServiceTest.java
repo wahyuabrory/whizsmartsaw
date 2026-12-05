@@ -8,13 +8,17 @@ import com.grandwhiz.spk.model.ImportPreviewResult;
 import com.grandwhiz.spk.model.ServiceUnit;
 import com.grandwhiz.spk.model.ServqualCriterion;
 import com.grandwhiz.spk.model.SourceType;
+import com.grandwhiz.spk.util.ValidationException;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ImportParserServiceTest {
 
@@ -105,5 +109,35 @@ class ImportParserServiceTest {
         assertFalse(parsed.hasErrors(), "XLSX BAB IV tidak boleh memiliki galat: " + parsed.errorMessages());
         assertEquals(300, parsed.validRows().size());
         assertEquals(50, parsed.uniqueRespondentCount());
+    }
+
+    @Test
+    void buildsDynamicHeadersAndRoundTripsSixCriteriaCsvAndXlsxTemplates() throws Exception {
+        List<ServqualCriterion> sixCriteria = new ArrayList<>(criteria);
+        sixCriteria.add(new ServqualCriterion(6, "C6", "Waktu Tunggu Layanan", "COST", 70, true, 6, ""));
+
+        String[] headers = ImportParserService.buildHeaders(sixCriteria);
+        assertArrayEquals(
+                new String[]{"respondent_code", "service_unit_code", "C1", "C2", "C3", "C4", "C5", "C6"},
+                headers);
+
+        Path csvTemplate = tempDir.resolve("template_6c.csv");
+        Path xlsxTemplate = tempDir.resolve("template_6c.xlsx");
+        parser.writeTemplateCsv(csvTemplate, units, sixCriteria);
+        parser.writeTemplateXlsx(xlsxTemplate, units, sixCriteria);
+
+        ImportPreviewResult csvRes = parser.parseFile(csvTemplate, units, sixCriteria, null);
+        assertFalse(csvRes.hasErrors());
+        assertEquals(6, csvRes.validRows().size());
+        assertEquals(6, csvRes.validRows().getFirst().scores().length);
+
+        ImportPreviewResult xlsxRes = parser.parseFile(xlsxTemplate, units, sixCriteria, null);
+        assertFalse(xlsxRes.hasErrors());
+        assertEquals(6, xlsxRes.validRows().size());
+        assertEquals(6, xlsxRes.validRows().getFirst().scores().length);
+
+        String incompleteCsv = "respondent_code,service_unit_code,C1,C2,C3,C4,C5\nR01,A1,4,4,4,4,4\n";
+        assertThrows(ValidationException.class,
+                () -> parser.parseCsvReader(new StringReader(incompleteCsv), "kurang_kolom.csv", units, sixCriteria, null));
     }
 }
