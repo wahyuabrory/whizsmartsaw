@@ -51,7 +51,7 @@
             <version>2.137</version>
         </dependency>
         <dependency>
-            <groupId>io.github.DJ-Raven</groupId>
+            <groupId>io.github.dj-raven</groupId>
             <artifactId>modal-dialog</artifactId>
             <version>2.1.0</version>
         </dependency>
