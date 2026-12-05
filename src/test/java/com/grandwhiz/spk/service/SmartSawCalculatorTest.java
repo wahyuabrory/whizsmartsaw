@@ -95,6 +95,14 @@ class SmartSawCalculatorTest {
         SawCalculationDetail dA3 = out.rankedDetails().stream()
                 .filter(d -> "A3".equals(d.unitCode())).findFirst().orElseThrow();
         assertEquals("C3", dA3.weakestCriteriaCode());
+
+        // Uji batas toleransi seri 1e-6: selisih > 1e-6 harus memprioritaskan Vi lebih besar
+        List<UnitRawAggregate> nearTie = List.of(
+                new UnitRawAggregate(1, "A1", "Unit Satu", 10, 4.0000, 4.0000, 4.0000, 4.0000, 4.0000),
+                new UnitRawAggregate(2, "A2", "Unit Dua", 10, 3.9998, 4.0000, 4.0000, 4.0000, 4.0000));
+        SmartSawOutput nearOut = calculator.calculate(nearTie, weights, null);
+        assertEquals("A1", nearOut.getTopRanked().unitCode());
+        assertEquals("A2", nearOut.getBottomRanked().unitCode());
     }
 
     @Test

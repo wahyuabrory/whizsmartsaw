@@ -188,7 +188,9 @@ class MySqlRepositoryIntegrationTest {
             assertTrue(pdfText.contains("6. Pengesahan"));
             assertTrue(pdfText.contains("Nomor Dokumen"));
             assertTrue(pdfText.contains("Tanggal Laporan"));
-            assertTrue(pdfText.contains("[Verifikasi audit operasional unit terkait]"));
+            assertTrue(pdfText.contains("0,9913"));
+            assertTrue(pdfText.contains("23,75%"));
+            assertFalse(pdfText.contains("[Verifikasi audit operasional unit terkait]"));
             assertFalse(pdfText.contains("Kategori Mutu"));
             assertFalse(pdfText.contains("Sangat Baik"));
             assertFalse(pdfText.contains("Dihitung pada"));
@@ -263,9 +265,12 @@ class MySqlRepositoryIntegrationTest {
         // Nonaktifkan C6 sesudah FINAL: snapshot 6 kriteria pada periode FINAL p1 tetap utuh
         boolean referenced = reg.getMasterDataService().toggleCriterionActive(c6.id(), false);
         assertTrue(referenced);
+        assertEquals(6, reg.getEvaluationService().listPeriodWeights(p1.id()).size());
         SmartSawOutput archivedP1 = reg.getEvaluationService().loadStoredOutput(p1.id()).orElseThrow();
         assertEquals(6, archivedP1.weights().size());
         assertEquals(6, archivedP1.rankedDetails().getFirst().criterionValues().size());
+        assertThrows(ValidationException.class,
+                () -> com.grandwhiz.spk.service.AuthService.validatePasswordPair("Abc12345", null));
 
         // Periode p2 hanya memakai 5 kriteria aktif saat ini, lalu uji perbandingan antar periode FINAL (EV-05)
         EvaluationPeriod p2 = reg.getEvaluationService().createPeriod(
