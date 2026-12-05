@@ -5,15 +5,22 @@ import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.AppResources;
 import com.grandwhiz.spk.ui.component.FormInputUtil;
+import com.grandwhiz.spk.ui.component.RoundedAccentBorder;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.shell.NavigationManager;
 import com.grandwhiz.spk.util.ValidationException;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.net.URL;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
@@ -41,10 +48,32 @@ public class LoginPanel extends JPanel {
         setLayout(new MigLayout("fill, insets 24", "[center]", "[center]"));
         setBackground(ThemePalette.CANVAS);
 
-        JPanel card = new JPanel(new MigLayout("fill, insets 0, gap 0", "[440!][420!]", "[470!]"));
+        JPanel card = new JPanel(new MigLayout("fill, insets 0, gap 0", "[440!][420!]", "[470!]")) {
+            @Override
+            public void paint(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    float arc = RoundedStyleUtil.ARC_LOGIN_CARD;
+                    Shape clip = new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1f, getHeight() - 1f, arc, arc);
+                    g2.clip(clip);
+                    super.paint(g2);
+                } finally {
+                    g2.dispose();
+                }
+                Graphics2D borderG = (Graphics2D) g.create();
+                try {
+                    borderG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    float arc = RoundedStyleUtil.ARC_LOGIN_CARD;
+                    borderG.setColor(ThemePalette.BORDER_STRONG);
+                    borderG.draw(new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1f, getHeight() - 1f, arc, arc));
+                } finally {
+                    borderG.dispose();
+                }
+            }
+        };
+        card.setOpaque(false);
         card.setBackground(ThemePalette.SURFACE);
-        card.putClientProperty(FlatClientProperties.STYLE, "arc:12;background:#FFFFFF");
-        card.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
 
         card.add(buildLeftFormPanel(), "grow");
         card.add(buildRightBrandPanel(), "grow");
@@ -72,10 +101,10 @@ public class LoginPanel extends JPanel {
         lbAlertBox.setForeground(ThemePalette.TEXT_PRIMARY);
         lbAlertBox.setIcon(SvgIconUtil.navy("attention.svg", 16));
         lbAlertBox.setIconTextGap(8);
-        lbAlertBox.putClientProperty(FlatClientProperties.STYLE, "font:12");
+        lbAlertBox.putClientProperty(FlatClientProperties.STYLE, "font:12;arc:10");
         lbAlertBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 4, 1, 1, ThemePalette.ACCENT_NAVY),
-                BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+                new RoundedAccentBorder(ThemePalette.ACCENT_NAVY, ThemePalette.BORDER_STRONG, 10, 4),
+                BorderFactory.createEmptyBorder(7, 8, 7, 10)));
 
         JLabel lbUserLbl = FormInputUtil.bindFieldLabel(new JLabel("Username"), txtUsername);
         lbUserLbl.setForeground(ThemePalette.TEXT_PRIMARY);
@@ -101,7 +130,7 @@ public class LoginPanel extends JPanel {
         btnLogin.setPreferredSize(new Dimension(0, 40));
         btnLogin.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btnLogin.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 13;arc:8;borderWidth:0");
+                "background:#01305C;foreground:#FFFFFF;font:bold 13;arc:10;borderWidth:0");
         btnLogin.addActionListener(e -> performLogin());
 
         JLabel lbHint = new JLabel("Menu otomatis menyesuaikan peran Admin atau Manajer.", SwingConstants.CENTER);
@@ -147,6 +176,7 @@ public class LoginPanel extends JPanel {
         JPanel divider = new JPanel();
         divider.setPreferredSize(new Dimension(120, 2));
         divider.setBackground(ThemePalette.BLUE_SOFT_BG);
+        divider.putClientProperty(FlatClientProperties.STYLE, "arc:999;background:#DBEAFE");
 
         JLabel lbMethod = new JLabel("Sistem Pendukung Keputusan Kepuasan Tamu", SwingConstants.CENTER);
         lbMethod.setForeground(Color.WHITE);

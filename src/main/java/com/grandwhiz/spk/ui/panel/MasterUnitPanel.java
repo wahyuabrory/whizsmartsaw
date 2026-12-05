@@ -12,6 +12,7 @@ import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.ModalBorder;
 import com.grandwhiz.spk.ui.component.NumericCellRenderer;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.component.TableStyleUtil;
@@ -90,9 +91,7 @@ public class MasterUnitPanel extends BaseForm {
         tabs.addTab("2. Uraian Pertanyaan Kuesioner", buildAspectsTab());
 
         JPanel wrapper = new JPanel(new MigLayout("fill, insets 12 14 12 14", "[0, grow, fill]", "[0, grow, fill]"));
-        wrapper.setBackground(ThemePalette.SURFACE);
-        wrapper.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        wrapper.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(wrapper);
         wrapper.add(tabs, "grow, push");
         add(wrapper, "grow, push");
 
@@ -109,12 +108,12 @@ public class MasterUnitPanel extends BaseForm {
 
         JButton btnAdd = new JButton("Tambah Unit", SvgIconUtil.white("add_white.svg", 14));
         btnAdd.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,12,7,12");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:7,12,7,12");
         btnAdd.addActionListener(e -> openUnitDialog(null));
 
         JButton btnEdit = new JButton("Ubah Unit", SvgIconUtil.navy("edit.svg", 14));
         btnEdit.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:7,12,7,12");
         btnEdit.addActionListener(e -> {
             ServiceUnit selected = getSelectedUnit();
             if (selected == null) {
@@ -126,7 +125,7 @@ public class MasterUnitPanel extends BaseForm {
 
         JButton btnToggle = new JButton("Aktif / Nonaktifkan", SvgIconUtil.navy("toggle.svg", 14));
         btnToggle.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:7,12,7,12");
         btnToggle.addActionListener(e -> handleToggleUnit());
 
         txtSearchUnit.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Cari kode atau nama unit...");
@@ -169,13 +168,14 @@ public class MasterUnitPanel extends BaseForm {
         JPanel p = new JPanel(new MigLayout("wrap, fill, insets 10 0 0 0", "[0, grow, fill]", "[pref!]8[pref!]8[0, grow, fill]8[pref!]"));
         p.setOpaque(false);
 
-        lbCriteriaBanner.setOpaque(true);
-        lbCriteriaBanner.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        lbCriteriaBanner.setForeground(ThemePalette.ACCENT_NAVY);
-        lbCriteriaBanner.putClientProperty(FlatClientProperties.STYLE, "font:12;arc:8");
-        lbCriteriaBanner.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+        RoundedStyleUtil.styleBannerLabel(
+                lbCriteriaBanner,
+                ThemePalette.BLUE_SUBTLE_BG,
+                ThemePalette.ACCENT_NAVY,
+                ThemePalette.BORDER_STRONG,
+                8,
+                12,
+                "font:12");
         refreshCriteriaBanner();
 
         JPanel toolbar = new JPanel(new MigLayout("fillx, novisualpadding, insets 0", "[pref!]8[170:240:300][0, grow][pref!]", "[center]"));
@@ -191,7 +191,7 @@ public class MasterUnitPanel extends BaseForm {
 
         JButton btnEditAspect = new JButton("Ubah Uraian Aspek", SvgIconUtil.white("edit.svg", 14));
         btnEditAspect.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,12,7,12");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:7,12,7,12");
         btnEditAspect.addActionListener(e -> handleEditAspect());
 
         toolbar.add(lbFilter);
@@ -221,8 +221,7 @@ public class MasterUnitPanel extends BaseForm {
 
     private static JPanel buildFooterSummary(JLabel label) {
         JPanel footer = new JPanel(new MigLayout("fillx, insets 6 10 6 10", "[0, grow]", "[center]"));
-        footer.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        footer.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
+        RoundedStyleUtil.styleSubtleBox(footer, ThemePalette.BLUE_SUBTLE_BG, ThemePalette.BORDER_STRONG);
         label.setForeground(ThemePalette.ACCENT_NAVY);
         label.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
         footer.add(label, "wmin 0, growx");

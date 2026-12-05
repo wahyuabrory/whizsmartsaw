@@ -5,6 +5,7 @@ import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.model.EvaluationPeriod;
 import com.grandwhiz.spk.model.User;
 import com.grandwhiz.spk.service.ServiceRegistry;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.util.AppEventBus;
 import com.grandwhiz.spk.util.AppEventBus.EventType;
@@ -58,18 +59,19 @@ public class MainShellPanel extends JPanel {
         JButton btnToggle = new JButton(SvgIconUtil.navy("menu.svg", 18));
         btnToggle.setToolTipText("Ciutkan / Lebarkan Menu Samping");
         btnToggle.putClientProperty(FlatClientProperties.STYLE,
-                "arc:8;background:#F8FAFC;borderColor:#CBD5E1;borderWidth:1;margin:6,8,6,8");
+                "arc:10;background:#F8FAFC;borderColor:#CBD5E1;borderWidth:1;margin:6,8,6,8");
         btnToggle.addActionListener(e -> sidebarPanel.toggleCollapsed());
 
         lbUserBadge.setIcon(SvgIconUtil.navy("user_profile.svg", 15));
         lbUserBadge.setIconTextGap(8);
-        lbUserBadge.setForeground(ThemePalette.ACCENT_NAVY);
-        lbUserBadge.setOpaque(true);
-        lbUserBadge.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        lbUserBadge.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
-        lbUserBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true),
-                BorderFactory.createEmptyBorder(6, 14, 6, 14)));
+        RoundedStyleUtil.stylePillBadge(
+                lbUserBadge,
+                ThemePalette.BLUE_SUBTLE_BG,
+                ThemePalette.ACCENT_NAVY,
+                ThemePalette.BORDER_STRONG,
+                5,
+                14,
+                "font:bold 12");
 
         top.add(btnToggle);
         top.add(new JLabel(), "wmin 0, growx");

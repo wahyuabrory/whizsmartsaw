@@ -11,6 +11,7 @@ import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.ModalBorder;
 import com.grandwhiz.spk.ui.component.NumericCellRenderer;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.component.TableStyleUtil;
@@ -68,21 +69,19 @@ public class MasterCriteriaPanel extends BaseForm {
 
         JPanel card = new JPanel(new MigLayout("wrap, fill, insets 14 16 14 16", "[0, grow, fill]", "[pref!]10[0, grow, fill]10[pref!]"));
         card.setMinimumSize(new Dimension(0, 0));
-        card.setBackground(ThemePalette.SURFACE);
-        card.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        card.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(card);
 
         JPanel toolbar = new JPanel(new MigLayout("fillx, novisualpadding, insets 0", "[pref!]6[pref!]6[pref!]10[150:220:280][0, grow][pref!]", "[center]"));
         toolbar.setOpaque(false);
 
         JButton btnAdd = new JButton("Tambah Kriteria", SvgIconUtil.white("add_white.svg", 14));
         btnAdd.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,12,7,12");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:7,12,7,12");
         btnAdd.addActionListener(e -> openCriteriaDialog(null));
 
         JButton btnEdit = new JButton("Ubah", SvgIconUtil.navy("edit.svg", 14));
         btnEdit.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:7,12,7,12");
         btnEdit.addActionListener(e -> {
             ServqualCriterion selected = getSelectedCriterion();
             if (selected == null) {
@@ -94,7 +93,7 @@ public class MasterCriteriaPanel extends BaseForm {
 
         JButton btnToggle = new JButton("Aktif / Nonaktifkan", SvgIconUtil.navy("toggle.svg", 14));
         btnToggle.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:7,12,7,12");
         btnToggle.addActionListener(e -> handleToggleActive());
 
         txtSearch.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Cari kode atau nama kriteria...");
@@ -108,13 +107,14 @@ public class MasterCriteriaPanel extends BaseForm {
         });
 
         JLabel lbGuardInfo = new JLabel("Min. 2 Kriteria Aktif");
-        lbGuardInfo.setOpaque(true);
-        lbGuardInfo.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        lbGuardInfo.setForeground(ThemePalette.ACCENT_NAVY);
-        lbGuardInfo.putClientProperty(FlatClientProperties.STYLE, "font:bold 11;arc:8");
-        lbGuardInfo.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+        RoundedStyleUtil.stylePillBadge(
+                lbGuardInfo,
+                ThemePalette.BLUE_SUBTLE_BG,
+                ThemePalette.ACCENT_NAVY,
+                ThemePalette.BORDER_STRONG,
+                5,
+                12,
+                "font:bold 11");
 
         toolbar.add(btnAdd);
         toolbar.add(btnEdit);
@@ -146,8 +146,7 @@ public class MasterCriteriaPanel extends BaseForm {
         card.add(sp, "grow, push");
 
         JPanel footer = new JPanel(new MigLayout("fillx, insets 8 12 8 12", "[0, grow]", "[center]"));
-        footer.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        footer.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
+        RoundedStyleUtil.styleSubtleBox(footer, ThemePalette.BLUE_SUBTLE_BG, ThemePalette.BORDER_STRONG);
         lbSummary.setForeground(ThemePalette.ACCENT_NAVY);
         lbSummary.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
         footer.add(lbSummary, "wmin 0, growx");

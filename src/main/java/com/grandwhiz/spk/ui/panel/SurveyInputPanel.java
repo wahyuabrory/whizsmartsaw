@@ -15,6 +15,7 @@ import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.ModalBorder;
 import com.grandwhiz.spk.ui.component.NumericCellRenderer;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.component.TableStyleUtil;
@@ -73,7 +74,7 @@ public class SurveyInputPanel extends BaseForm {
     private final JButton btnClearData = new JButton("Reset Data Draft");
 
     private final DefaultTableModel unitCompletenessModel = new DefaultTableModel(
-            new Object[]{"Kode", "Unit Layanan Aktif", "Jml. Responden", "Status"}, 0) {
+            new Object[]{"Kode", "Unit Layanan Aktif", "Resp.", "Status"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -111,9 +112,7 @@ public class SurveyInputPanel extends BaseForm {
     private JPanel buildControlBar() {
         JPanel bar = new JPanel(new MigLayout("wrap, fillx, insets 10 14 10 14", "[0, grow, fill]", "[pref!]8[pref!]"));
         bar.setMinimumSize(new Dimension(0, 0));
-        bar.setBackground(ThemePalette.SURFACE);
-        bar.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        bar.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(bar);
 
         JPanel row1 = new JPanel(new MigLayout("fillx, insets 0", "[0, grow][pref!]8[pref!]", "[center]"));
         row1.setMinimumSize(new Dimension(0, 0));
@@ -121,7 +120,7 @@ public class SurveyInputPanel extends BaseForm {
 
         JButton btnNewPeriod = new JButton("Periode Baru", SvgIconUtil.navy("add.svg", 14));
         btnNewPeriod.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10");
         btnNewPeriod.addActionListener(e -> {
             PeriodDialog dialog = new PeriodDialog(null, saved -> {
                 NavigationManager.refreshPeriodsAndSelect(saved.id());
@@ -133,13 +132,14 @@ public class SurveyInputPanel extends BaseForm {
                     AlertUtils.defaultOption());
         });
 
-        lbCompletenessBadge.setOpaque(true);
-        lbCompletenessBadge.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        lbCompletenessBadge.setForeground(ThemePalette.ACCENT_NAVY);
-        lbCompletenessBadge.putClientProperty(FlatClientProperties.STYLE, "font:bold 11;arc:8");
-        lbCompletenessBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+        RoundedStyleUtil.stylePillBadge(
+                lbCompletenessBadge,
+                ThemePalette.BLUE_SUBTLE_BG,
+                ThemePalette.ACCENT_NAVY,
+                ThemePalette.BORDER_STRONG,
+                5,
+                12,
+                "font:bold 11");
 
         row1.add(periodBar, "wmin 0, growx");
         row1.add(btnNewPeriod);
@@ -151,27 +151,27 @@ public class SurveyInputPanel extends BaseForm {
 
         JButton btnTplCsv = new JButton("Templat .csv", SvgIconUtil.navy("download.svg", 14));
         btnTplCsv.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:5,10,5,10");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:5,10,5,10");
         btnTplCsv.addActionListener(e -> downloadTemplate(false));
 
         JButton btnTplXlsx = new JButton("Templat .xlsx", SvgIconUtil.navy("download.svg", 14));
         btnTplXlsx.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:5,10,5,10");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:5,10,5,10");
         btnTplXlsx.addActionListener(e -> downloadTemplate(true));
 
         btnImport.setIcon(SvgIconUtil.navy("upload.svg", 14));
         btnImport.putClientProperty(FlatClientProperties.STYLE,
-                "background:#EFF6FF;foreground:#01305C;borderColor:#01305C;borderWidth:1;font:bold 12;arc:8;margin:5,10,5,10");
+                "background:#EFF6FF;foreground:#01305C;borderColor:#01305C;borderWidth:1;font:bold 12;arc:10;margin:5,10,5,10");
         btnImport.addActionListener(e -> openImportModal());
 
         btnClearData.setIcon(SvgIconUtil.navy("reset.svg", 14));
         btnClearData.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#0F172A;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:5,10,5,10");
+                "background:#FFFFFF;foreground:#0F172A;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:5,10,5,10");
         btnClearData.addActionListener(e -> handleClearSurveyData());
 
         btnCalculate.setIcon(SvgIconUtil.white("process.svg", 14));
         btnCalculate.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:5,12,5,12");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:5,12,5,12");
         btnCalculate.addActionListener(e -> handleCalculateNow());
 
         row2.add(btnTplCsv);
@@ -196,9 +196,7 @@ public class SurveyInputPanel extends BaseForm {
                 "[0, grow, fill]",
                 "[pref!]8[pref!]4[pref!]8[pref!]4[pref!]8[pref!]6[0, grow, fill]10[pref!]"));
         leftForm.setMinimumSize(new Dimension(0, 0));
-        leftForm.setBackground(ThemePalette.SURFACE);
-        leftForm.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        leftForm.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(leftForm);
 
         JLabel lbFormTitle = new JLabel("Form Input Manual Skor (Skala 1-5)");
         lbFormTitle.setForeground(ThemePalette.ACCENT_NAVY);
@@ -230,7 +228,7 @@ public class SurveyInputPanel extends BaseForm {
         btnSaveManual.setMinimumSize(new Dimension(0, 36));
         btnSaveManual.setPreferredSize(new Dimension(0, 36));
         btnSaveManual.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0");
         btnSaveManual.addActionListener(e -> handleSaveManual());
         FormInputUtil.bindEnterKey(this::handleSaveManual, txtRespondentCode);
 
@@ -249,18 +247,22 @@ public class SurveyInputPanel extends BaseForm {
 
         JPanel compCard = new JPanel(new MigLayout("wrap, fill, insets 12 14 12 14", "[0, grow, fill]", "[pref!]6[0, grow, fill]"));
         compCard.setMinimumSize(new Dimension(0, 0));
-        compCard.setBackground(ThemePalette.SURFACE);
-        compCard.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        compCard.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(compCard);
         JLabel lbCompTitle = new JLabel("Kelengkapan Responden per Unit (Min. 1 Responden)");
         lbCompTitle.setForeground(ThemePalette.ACCENT_NAVY);
         lbCompTitle.putClientProperty(FlatClientProperties.STYLE, "font:bold 13");
 
         TableStyleUtil.applyDefaultStyle(unitCompletenessTable);
-        unitCompletenessTable.getColumnModel().getColumn(0).setPreferredWidth(56);
-        unitCompletenessTable.getColumnModel().getColumn(1).setPreferredWidth(220);
-        unitCompletenessTable.getColumnModel().getColumn(2).setPreferredWidth(100);
-        unitCompletenessTable.getColumnModel().getColumn(3).setPreferredWidth(115);
+        unitCompletenessTable.getColumnModel().getColumn(0).setPreferredWidth(48);
+        unitCompletenessTable.getColumnModel().getColumn(0).setMinWidth(46);
+        unitCompletenessTable.getColumnModel().getColumn(0).setMaxWidth(58);
+        unitCompletenessTable.getColumnModel().getColumn(1).setPreferredWidth(185);
+        unitCompletenessTable.getColumnModel().getColumn(2).setPreferredWidth(54);
+        unitCompletenessTable.getColumnModel().getColumn(2).setMinWidth(52);
+        unitCompletenessTable.getColumnModel().getColumn(2).setMaxWidth(64);
+        unitCompletenessTable.getColumnModel().getColumn(3).setPreferredWidth(116);
+        unitCompletenessTable.getColumnModel().getColumn(3).setMinWidth(114);
+        unitCompletenessTable.getColumnModel().getColumn(3).setMaxWidth(130);
         unitCompletenessTable.getColumnModel().getColumn(2).setCellRenderer(new NumericCellRenderer(NumericCellRenderer.Mode.INTEGER));
         unitCompletenessTable.getColumnModel().getColumn(3).setCellRenderer(new StatusBadgeRenderer());
         TableStyleUtil.setColumnAlignment(unitCompletenessTable, SwingConstants.CENTER, 0);
@@ -271,9 +273,7 @@ public class SurveyInputPanel extends BaseForm {
 
         JPanel respCard = new JPanel(new MigLayout("wrap, fill, insets 12 14 12 14", "[0, grow, fill]", "[pref!]6[0, grow, fill]"));
         respCard.setMinimumSize(new Dimension(0, 0));
-        respCard.setBackground(ThemePalette.SURFACE);
-        respCard.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        respCard.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(respCard);
         JLabel lbRespTitle = new JLabel("Daftar Responden Anonim Tersimpan");
         lbRespTitle.setForeground(ThemePalette.ACCENT_NAVY);
         lbRespTitle.putClientProperty(FlatClientProperties.STYLE, "font:bold 13");

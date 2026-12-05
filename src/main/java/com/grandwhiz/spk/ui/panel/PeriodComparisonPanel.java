@@ -9,6 +9,7 @@ import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.EmptyStatePanel;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.TableStyleUtil;
 import com.grandwhiz.spk.ui.shell.BaseForm;
@@ -76,9 +77,7 @@ public class PeriodComparisonPanel extends BaseForm {
     private JPanel buildFilterBar() {
         JPanel bar = new JPanel(new MigLayout("fillx, insets 10 16 10 16", "[pref!]6[0, grow]10[pref!]6[0, grow]10[pref!]", "[center]"));
         bar.setMinimumSize(new Dimension(0, 0));
-        bar.setBackground(ThemePalette.SURFACE);
-        bar.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        bar.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(bar);
 
         JLabel l1 = labelBold("Periode 1 (FINAL):");
         JLabel l2 = labelBold("Periode 2 (FINAL):");
@@ -88,7 +87,7 @@ public class PeriodComparisonPanel extends BaseForm {
         cmpPeriodTwo.setPreferredSize(new Dimension(180, 34));
 
         btnCompare.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,16,7,16");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:7,16,7,16");
         btnCompare.addActionListener(e -> runPeriodComparison(true));
 
         bar.add(l1);
@@ -101,9 +100,7 @@ public class PeriodComparisonPanel extends BaseForm {
 
     private void buildTableCard() {
         tableCard.setMinimumSize(new Dimension(0, 0));
-        tableCard.setBackground(ThemePalette.SURFACE);
-        tableCard.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        tableCard.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(tableCard);
 
         JLabel lbTitle = new JLabel("Tabel Perbandingan Nilai Preferensi dan Tren Peringkat Antarperiode FINAL");
         lbTitle.setForeground(ThemePalette.ACCENT_NAVY);

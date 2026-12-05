@@ -14,15 +14,14 @@ import com.grandwhiz.spk.ui.component.ContextualPeriodBar;
 import com.grandwhiz.spk.ui.component.EmptyStatePanel;
 import com.grandwhiz.spk.ui.component.NumericCellRenderer;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.component.TableStyleUtil;
 import com.grandwhiz.spk.ui.shell.BaseForm;
 import com.grandwhiz.spk.ui.shell.NavigationManager;
 import com.grandwhiz.spk.util.AppEventBus.EventType;
-import com.grandwhiz.spk.util.NumberFormatUtil;
 import com.grandwhiz.spk.util.SessionContext;
-import com.grandwhiz.spk.util.ValidationException;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.util.List;
@@ -90,21 +89,19 @@ public class CalculationPanel extends BaseForm {
     private JPanel buildActionBar() {
         JPanel bar = new JPanel(new MigLayout("wrap, fillx, insets 8 14 8 14", "[0, grow, fill]", "[pref!]6[pref!]"));
         bar.setMinimumSize(new Dimension(0, 0));
-        bar.setBackground(ThemePalette.SURFACE);
-        bar.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        bar.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(bar);
 
         JPanel rowTop = new JPanel(new MigLayout("fillx, insets 0", "[0, grow][pref!]8[pref!]", "[center]"));
         rowTop.setOpaque(false);
 
         btnRecalculate.setIcon(SvgIconUtil.navy("process.svg", 14));
         btnRecalculate.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:6,12,6,12");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:6,12,6,12");
         btnRecalculate.addActionListener(e -> runCalculation(false));
 
         btnFinalize.setIcon(SvgIconUtil.white("lock.svg", 14));
         btnFinalize.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:6,14,6,14");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:6,14,6,14");
         btnFinalize.addActionListener(e -> confirmFinalize());
 
         rowTop.add(periodBar, "wmin 0, growx");
@@ -149,15 +146,13 @@ public class CalculationPanel extends BaseForm {
         tabs.addTab("2. Ringkasan Skor Unit", wrapTab(
                 "Rata-rata skor penilaian tamu (skala 1,00-5,00) tiap unit layanan berdasarkan kriteria aktif.", tblMatrix));
         tabs.addTab("3. Perbandingan Antarunit", wrapTab(
-                "Hasil normalisasi matriks antarunit: Xij/max(Xij) untuk Benefit dan min(Xij)/Xij untuk Cost.", tblNorm));
+                "Hasil perbandingan ternormalisasi antarunit pada skala 0 sampai 1 sesuai sifat kriteria (Benefit maupun Cost).", tblNorm));
         tabs.addTab("4. Peringkat & Skor Akhir", wrapTab(
                 "Urutan peringkat unit layanan berdasarkan skor akhir tertinggi hingga prioritas perbaikan.", tblRank));
         tabs.setSelectedIndex(3);
 
         JPanel tabCard = new JPanel(new MigLayout("fill, insets 10 12 12 12", "[0, grow, fill]", "[0, grow, fill]"));
-        tabCard.setBackground(ThemePalette.SURFACE);
-        tabCard.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        tabCard.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(tabCard);
         tabs.setMinimumSize(new Dimension(0, 0));
         tabCard.add(tabs, "grow, push");
 
@@ -312,19 +307,40 @@ public class CalculationPanel extends BaseForm {
     private void runCalculation(boolean finalizePeriod) {
         EvaluationPeriod active = periodBar.getSelectedPeriod();
         if (active == null) return;
-        try {
-            ServiceRegistry.getInstance().getEvaluationService()
-                    .executeCalculation(active.id(), finalizePeriod, null);
-            if (finalizePeriod) {
-                NavigationManager.refreshPeriodsAndSelect(active.id());
-                AlertUtils.toastSuccess(this, "Periode " + active.periodCode() + " berhasil dikunci menjadi FINAL.");
-            } else {
-                AlertUtils.toastSuccess(this, "Perhitungan penilaian layanan berhasil diperbarui.");
-                loadData();
+        btnRecalculate.setEnabled(false);
+        btnFinalize.setEnabled(false);
+        setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+
+        new javax.swing.SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                ServiceRegistry.getInstance().getEvaluationService()
+                        .executeCalculation(active.id(), finalizePeriod, null);
+                return null;
             }
-        } catch (ValidationException ex) {
-            AlertUtils.toastError(this, ex.getMessage());
-        }
+
+            @Override
+            protected void done() {
+                setCursor(java.awt.Cursor.getDefaultCursor());
+                btnRecalculate.setEnabled(true);
+                btnFinalize.setEnabled(true);
+                try {
+                    get();
+                    if (finalizePeriod) {
+                        NavigationManager.refreshPeriodsAndSelect(active.id());
+                        AlertUtils.toastSuccess(CalculationPanel.this,
+                                "Periode " + active.periodCode() + " berhasil dikunci menjadi FINAL.");
+                    } else {
+                        AlertUtils.toastSuccess(CalculationPanel.this,
+                                "Perhitungan penilaian layanan berhasil diperbarui.");
+                        loadData();
+                    }
+                } catch (Exception ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    AlertUtils.toastError(CalculationPanel.this, cause.getMessage());
+                }
+            }
+        }.execute();
     }
 
     private void confirmFinalize() {

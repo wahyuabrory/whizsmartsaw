@@ -10,6 +10,7 @@ import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.ContextualPeriodBar;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.shell.BaseForm;
 import com.grandwhiz.spk.util.AppEventBus.EventType;
@@ -70,18 +71,17 @@ public class ReportExportPanel extends BaseForm {
     private JPanel buildPeriodSelectorCard() {
         JPanel card = new JPanel(new MigLayout("fillx, insets 10 16 10 16", "[0, grow][pref!]", "[center]"));
         card.setMinimumSize(new Dimension(0, 0));
-        card.setBackground(ThemePalette.SURFACE);
-        card.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        card.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(card);
 
         JLabel lbTag = new JLabel("Format Standar A4 Resmi");
-        lbTag.setOpaque(true);
-        lbTag.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        lbTag.setForeground(ThemePalette.ACCENT_NAVY);
-        lbTag.putClientProperty(FlatClientProperties.STYLE, "font:bold 11;arc:8");
-        lbTag.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+        RoundedStyleUtil.stylePillBadge(
+                lbTag,
+                ThemePalette.BLUE_SUBTLE_BG,
+                ThemePalette.ACCENT_NAVY,
+                ThemePalette.BORDER_STRONG,
+                5,
+                12,
+                "font:bold 11");
 
         card.add(periodBar, "wmin 0, growx");
         card.add(lbTag);
@@ -91,9 +91,7 @@ public class ReportExportPanel extends BaseForm {
     private JPanel buildReportCard() {
         JPanel card = new JPanel(new MigLayout("wrap, fill, insets 16 18 16 18", "[170!][0, grow]", "[]10[]6[]6[]6[]12[0, grow]12[]"));
         card.setMinimumSize(new Dimension(0, 0));
-        card.setBackground(ThemePalette.SURFACE);
-        card.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        card.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(card);
 
         JLabel lbTitle = new JLabel("Ringkasan Laporan Evaluasi Resmi Manajemen (Format A4 PDF)");
         lbTitle.setForeground(ThemePalette.ACCENT_NAVY);
@@ -110,8 +108,7 @@ public class ReportExportPanel extends BaseForm {
         card.add(lbPdfWorst, "wmin 0, growx");
 
         JPanel specBox = new JPanel(new MigLayout("wrap, fillx, insets 12 16 12 16", "[0, grow, fill]", "[]8[]4[]4[]4[]"));
-        specBox.setBackground(ThemePalette.SURFACE_SUBTLE);
-        specBox.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleSubtleBox(specBox, ThemePalette.SURFACE_SUBTLE, ThemePalette.BORDER);
 
         JLabel lbSpecHead = new JLabel("Daftar Muatan Dokumen Laporan PDF A4:");
         lbSpecHead.setForeground(ThemePalette.ACCENT_NAVY);
@@ -128,17 +125,17 @@ public class ReportExportPanel extends BaseForm {
 
         btnPreviewPdf.setIcon(SvgIconUtil.navy("preview.svg", 14));
         btnPreviewPdf.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,14,7,14");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:7,14,7,14");
         btnPreviewPdf.addActionListener(e -> generatePdf(true, false));
 
         btnExportPdf.setIcon(SvgIconUtil.white("pdf.svg", 14));
         btnExportPdf.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,16,7,16");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:7,16,7,16");
         btnExportPdf.addActionListener(e -> generatePdf(true, true));
 
         JButton btnOpenFolder = new JButton("Buka Folder Laporan", SvgIconUtil.navy("folder.svg", 14));
         btnOpenFolder.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,14,7,14");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:7,14,7,14");
         btnOpenFolder.addActionListener(e -> openReportDirectory());
 
         lbWorkerStatus.setForeground(ThemePalette.TEXT_SECONDARY);
@@ -155,9 +152,7 @@ public class ReportExportPanel extends BaseForm {
     private JPanel buildLocationStrip() {
         JPanel strip = new JPanel(new MigLayout("fillx, insets 8 14 8 14", "[0, grow]", "[center]"));
         strip.setMinimumSize(new Dimension(0, 0));
-        strip.setBackground(ThemePalette.SURFACE);
-        strip.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        strip.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(strip);
         lbPdfPath.setForeground(ThemePalette.TEXT_SECONDARY);
         lbPdfPath.putClientProperty(FlatClientProperties.STYLE, "font:11");
         strip.add(lbPdfPath, "wmin 0, growx");

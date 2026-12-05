@@ -8,6 +8,7 @@ import com.grandwhiz.spk.model.ServqualCriterion;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.FormInputUtil;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.util.NumberFormatUtil;
 import com.grandwhiz.spk.util.ValidationException;
@@ -91,14 +92,13 @@ public class PeriodWeightsDialog extends JPanel {
         }
 
         JScrollPane spList = new JScrollPane(listGrid);
-        spList.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleScrollBorder(spList, ThemePalette.BORDER);
         int desiredH = Math.min(280, Math.max(120, 44 + initialWeights.size() * 38));
         spList.setPreferredSize(new Dimension(516, desiredH));
         add(spList, "growx");
 
         JPanel totalStrip = new JPanel(new MigLayout("fillx, insets 8 12 8 12", "[grow]", "[center]"));
-        totalStrip.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        totalStrip.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
+        RoundedStyleUtil.styleSubtleBox(totalStrip, ThemePalette.BLUE_SUBTLE_BG, ThemePalette.BORDER_STRONG);
         lbTotal.setForeground(ThemePalette.ACCENT_NAVY);
         lbTotal.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
         totalStrip.add(lbTotal, "growx");
@@ -109,18 +109,18 @@ public class PeriodWeightsDialog extends JPanel {
 
         JButton btnCopyDefault = new JButton("Salin Bobot Bawaan", SvgIconUtil.navy("reset.svg", 14));
         btnCopyDefault.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10");
         btnCopyDefault.setEnabled(editable);
         btnCopyDefault.addActionListener(e -> fillFromDefaultCriteriaWeights());
 
         JButton btnCancel = new JButton(editable ? "Batal" : "Tutup", SvgIconUtil.navy("cancel.svg", 14));
         btnCancel.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10");
         btnCancel.addActionListener(e -> ModalDialog.closeAllModal());
 
         JButton btnSave = new JButton("Simpan Bobot", SvgIconUtil.white("save_white.svg", 14));
         btnSave.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0");
         btnSave.setVisible(editable);
         btnSave.addActionListener(e -> {
             try {

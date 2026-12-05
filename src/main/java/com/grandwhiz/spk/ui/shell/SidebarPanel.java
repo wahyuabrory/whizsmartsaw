@@ -43,7 +43,7 @@ import net.miginfocom.swing.MigLayout;
  */
 public class SidebarPanel extends JPanel {
 
-    private static final int WIDTH_EXPANDED = 232;
+    private static final int WIDTH_EXPANDED = 208;
     private static final int WIDTH_COLLAPSED = 64;
 
     private final List<JLabel> groupLabels = new ArrayList<>();
@@ -63,7 +63,7 @@ public class SidebarPanel extends JPanel {
 
         add(buildBrandHeader(), "growx");
 
-        JPanel menuContainer = new JPanel(new MigLayout("wrap, fillx, insets 6 10 10 10", "[grow]", ""));
+        JPanel menuContainer = new JPanel(new MigLayout("wrap, fillx, insets 4 8 8 8", "[grow]", ""));
         menuContainer.setBackground(ThemePalette.ACCENT_NAVY);
         buildMenuEntries(menuContainer);
 
@@ -76,14 +76,14 @@ public class SidebarPanel extends JPanel {
     }
 
     private JPanel buildBrandHeader() {
-        JPanel header = new JPanel(new MigLayout("fillx, insets 14 14 14 14", "[pref!]10[grow]", "[center]"));
+        JPanel header = new JPanel(new MigLayout("fillx, insets 10 12 10 12", "[pref!]8[grow]", "[center]"));
         header.setBackground(ThemePalette.ACCENT_NAVY);
         header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(255, 255, 255, 36)));
 
         JLabel lbLogo = new JLabel();
         URL url = SidebarPanel.class.getResource(AppResources.IMG_LOGO_WHITE);
         if (url != null) {
-            Image scaled = new ImageIcon(url).getImage().getScaledInstance(38, 38, Image.SCALE_SMOOTH);
+            Image scaled = new ImageIcon(url).getImage().getScaledInstance(34, 34, Image.SCALE_SMOOTH);
             lbLogo.setIcon(new ImageIcon(scaled));
         }
 
@@ -142,7 +142,7 @@ public class SidebarPanel extends JPanel {
         JLabel lb = new JLabel(title);
         lb.setForeground(new Color(191, 219, 254));
         lb.putClientProperty(FlatClientProperties.STYLE, "font:bold 10");
-        lb.setBorder(BorderFactory.createEmptyBorder(6, 8, 2, 4));
+        lb.setBorder(BorderFactory.createEmptyBorder(4, 8, 1, 4));
         groupLabels.add(lb);
         container.add(lb, "growx, hidemode 3");
     }
@@ -154,11 +154,11 @@ public class SidebarPanel extends JPanel {
             Class<? extends BaseForm> formClass,
             Runnable customAction) {
         JButton btn = new JButton(text);
-        btn.setIcon(SvgIconUtil.white(iconName, 16));
-        btn.setIconTextGap(10);
+        btn.setIcon(SvgIconUtil.white(iconName, 15));
+        btn.setIconTextGap(9);
         btn.setHorizontalAlignment(SwingConstants.LEFT);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setPreferredSize(new Dimension(0, 32));
+        btn.setPreferredSize(new Dimension(0, 28));
         btn.setFocusPainted(false);
 
         NavItem navItem = new NavItem(btn, text, iconName, formClass);
@@ -208,12 +208,12 @@ public class SidebarPanel extends JPanel {
             btn.setBackground(ThemePalette.BLUE_INTERACTIVE);
             btn.setForeground(Color.WHITE);
             btn.putClientProperty(FlatClientProperties.STYLE,
-                    "background:#1D4ED8;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:6,10,6,10");
+                    "background:#1D4ED8;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:6,10,6,10");
         } else {
             btn.setBackground(ThemePalette.ACCENT_NAVY);
             btn.setForeground(Color.WHITE);
             btn.putClientProperty(FlatClientProperties.STYLE,
-                    "background:#01305C;hoverBackground:#01274A;foreground:#FFFFFF;font:12;arc:8;borderWidth:0;margin:6,10,6,10");
+                    "background:#01305C;hoverBackground:#01274A;foreground:#FFFFFF;font:12;arc:10;borderWidth:0;margin:6,10,6,10");
         }
     }
 

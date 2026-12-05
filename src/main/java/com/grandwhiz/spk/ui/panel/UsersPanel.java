@@ -6,6 +6,7 @@ import com.grandwhiz.spk.model.User;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.component.TableStyleUtil;
@@ -55,28 +56,26 @@ public class UsersPanel extends BaseForm {
         add(new PageHeaderPanel("Manajemen Akun Pengguna", "OTHER > Manajemen User", "user.svg"), "growx");
 
         JPanel toolbar = new JPanel(new MigLayout("fillx, insets 10 14 10 14", "[pref!]8[pref!]8[pref!]8[pref!][0, grow]", "[center]"));
-        toolbar.setBackground(ThemePalette.SURFACE);
-        toolbar.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        toolbar.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(toolbar);
 
         JButton btnAdd = new JButton("Tambah User", SvgIconUtil.white("add_white.svg", 14));
         btnAdd.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:6,14,6,14");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:6,14,6,14");
         btnAdd.addActionListener(e -> UserDialog.showDialog(null, this::loadData));
 
         JButton btnEdit = new JButton("Ubah", SvgIconUtil.navy("edit.svg", 14));
         btnEdit.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:6,14,6,14");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:6,14,6,14");
         btnEdit.addActionListener(e -> editSelected());
 
         JButton btnResetPass = new JButton("Reset Password", SvgIconUtil.navy("password.svg", 14));
         btnResetPass.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:6,14,6,14");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:6,14,6,14");
         btnResetPass.addActionListener(e -> resetPasswordSelected());
 
         JButton btnToggle = new JButton("Aktif / Nonaktifkan", SvgIconUtil.navy("toggle.svg", 14));
         btnToggle.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:6,14,6,14");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:6,14,6,14");
         btnToggle.addActionListener(e -> toggleActiveSelected());
 
         toolbar.add(btnAdd);
@@ -87,9 +86,7 @@ public class UsersPanel extends BaseForm {
         add(toolbar, "growx");
 
         JPanel tableCard = new JPanel(new MigLayout("wrap, fill, insets 14 16 14 16", "[0, grow, fill]", "[0, grow, fill]10[pref!]"));
-        tableCard.setBackground(ThemePalette.SURFACE);
-        tableCard.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        tableCard.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(tableCard);
 
         TableStyleUtil.applyDefaultStyle(tblUsers);
         tblUsers.getColumnModel().getColumn(0).setPreferredWidth(140);
@@ -106,8 +103,7 @@ public class UsersPanel extends BaseForm {
         tableCard.add(scroll, "grow, push");
 
         JPanel footer = new JPanel(new MigLayout("fillx, insets 8 12 8 12", "[0, grow]", "[center]"));
-        footer.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        footer.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
+        RoundedStyleUtil.styleSubtleBox(footer, ThemePalette.BLUE_SUBTLE_BG, ThemePalette.BORDER_STRONG);
         lbSummary.setForeground(ThemePalette.ACCENT_NAVY);
         lbSummary.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
         footer.add(lbSummary, "wmin 0, growx");

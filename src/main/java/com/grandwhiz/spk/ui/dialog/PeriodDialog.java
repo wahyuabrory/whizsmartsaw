@@ -66,13 +66,13 @@ public class PeriodDialog extends JPanel {
         JButton btnCancel = new JButton("Batal");
         btnCancel.setIcon(SvgIconUtil.navy("cancel.svg", 14));
         btnCancel.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10");
         btnCancel.addActionListener(e -> ModalDialog.closeAllModal());
 
         JButton btnSave = new JButton("Simpan");
         btnSave.setIcon(SvgIconUtil.white("save_white.svg", 14));
         btnSave.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0");
         Runnable saveAction = () -> {
             try {
                 LocalDate start = parseDateOrNull(txtStart.getText());

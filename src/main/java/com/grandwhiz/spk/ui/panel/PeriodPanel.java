@@ -10,6 +10,7 @@ import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.ModalBorder;
 import com.grandwhiz.spk.ui.component.NumericCellRenderer;
 import com.grandwhiz.spk.ui.component.PageHeaderPanel;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.component.TableStyleUtil;
@@ -64,21 +65,19 @@ public class PeriodPanel extends BaseForm {
 
         JPanel card = new JPanel(new MigLayout("wrap, fill, insets 14 16 14 16", "[0, grow, fill]", "[pref!]10[0, grow, fill]10[pref!]"));
         card.setMinimumSize(new Dimension(0, 0));
-        card.setBackground(ThemePalette.SURFACE);
-        card.putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
-        card.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER, 1, true));
+        RoundedStyleUtil.styleCard(card);
 
         JPanel toolbar = new JPanel(new MigLayout("fillx, novisualpadding, insets 0", "[pref!]6[pref!]6[pref!]6[pref!][0, grow][pref!]", "[center]"));
         toolbar.setOpaque(false);
 
         JButton btnNew = new JButton("Periode Baru", SvgIconUtil.white("add_white.svg", 14));
         btnNew.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:7,12,7,12");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:7,12,7,12");
         btnNew.addActionListener(e -> openPeriodDialog(null));
 
         JButton btnEdit = new JButton("Ubah Periode", SvgIconUtil.navy("edit.svg", 14));
         btnEdit.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:7,12,7,12");
         btnEdit.addActionListener(e -> {
             EvaluationPeriod sel = getSelectedTablePeriod();
             if (sel == null) {
@@ -94,12 +93,12 @@ public class PeriodPanel extends BaseForm {
 
         JButton btnWeights = new JButton("Atur Bobot Periode", SvgIconUtil.navy("weight.svg", 14));
         btnWeights.putClientProperty(FlatClientProperties.STYLE,
-                "background:#EFF6FF;foreground:#01305C;borderColor:#01305C;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
+                "background:#EFF6FF;foreground:#01305C;borderColor:#01305C;borderWidth:1;font:bold 12;arc:10;margin:7,12,7,12");
         btnWeights.addActionListener(e -> openWeightsDialog());
 
         JButton btnActivate = new JButton("Aktifkan", SvgIconUtil.navy("check.svg", 14));
         btnActivate.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8;margin:7,12,7,12");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10;margin:7,12,7,12");
         btnActivate.addActionListener(e -> {
             EvaluationPeriod sel = getSelectedTablePeriod();
             if (sel == null) {
@@ -111,13 +110,14 @@ public class PeriodPanel extends BaseForm {
         });
 
         JLabel lbInheritBadge = new JLabel("Periode Baru Warisi Bobot Bawaan");
-        lbInheritBadge.setOpaque(true);
-        lbInheritBadge.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        lbInheritBadge.setForeground(ThemePalette.ACCENT_NAVY);
-        lbInheritBadge.putClientProperty(FlatClientProperties.STYLE, "font:bold 11;arc:8");
-        lbInheritBadge.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true),
-                BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+        RoundedStyleUtil.stylePillBadge(
+                lbInheritBadge,
+                ThemePalette.BLUE_SUBTLE_BG,
+                ThemePalette.ACCENT_NAVY,
+                ThemePalette.BORDER_STRONG,
+                5,
+                12,
+                "font:bold 11");
 
         toolbar.add(btnNew);
         toolbar.add(btnEdit);
@@ -145,8 +145,7 @@ public class PeriodPanel extends BaseForm {
         card.add(sp, "grow, push");
 
         JPanel footer = new JPanel(new MigLayout("fillx, insets 8 12 8 12", "[0, grow]", "[center]"));
-        footer.setBackground(ThemePalette.BLUE_SUBTLE_BG);
-        footer.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1, true));
+        RoundedStyleUtil.styleSubtleBox(footer, ThemePalette.BLUE_SUBTLE_BG, ThemePalette.BORDER_STRONG);
         lbSummary.setForeground(ThemePalette.ACCENT_NAVY);
         lbSummary.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
         footer.add(lbSummary, "wmin 0, growx");

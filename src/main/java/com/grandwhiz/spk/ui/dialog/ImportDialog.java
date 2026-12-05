@@ -11,6 +11,7 @@ import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.RoundedAccentBorder;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.component.TableStyleUtil;
@@ -72,12 +73,12 @@ public class ImportDialog extends JPanel {
         top.setOpaque(false);
         JButton btnBrowse = new JButton("Pilih Berkas (.csv/.xlsx)...", SvgIconUtil.white("upload.svg", 14));
         btnBrowse.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0");
         btnBrowse.addActionListener(e -> chooseAndParseFile());
 
         JButton btnSample = new JButton("Unduh Templat", SvgIconUtil.navy("download.svg", 14));
         btnSample.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10");
         btnSample.addActionListener(e -> saveXlsxTemplate());
 
         lbSelectedFile.setForeground(ThemePalette.TEXT_SECONDARY);
@@ -111,6 +112,8 @@ public class ImportDialog extends JPanel {
         TableStyleUtil.styleScrollPane(spTable);
 
         errorBox.setBackground(ThemePalette.BLUE_SUBTLE_BG);
+        errorBox.putClientProperty(FlatClientProperties.STYLE,
+                "arc:" + RoundedStyleUtil.ARC_SUB_CARD + ";background:#EFF6FF");
         errorBox.setBorder(new RoundedAccentBorder());
         JLabel lbErrHead = new JLabel("Ringkasan Validasi Impor (Seluruh Baris Dibatalkan)");
         lbErrHead.setIcon(SvgIconUtil.navy("attention.svg", 15));
@@ -121,7 +124,7 @@ public class ImportDialog extends JPanel {
         txtErrors.setBackground(ThemePalette.SURFACE);
         txtErrors.setForeground(ThemePalette.TEXT_PRIMARY);
         JScrollPane spErr = new JScrollPane(txtErrors);
-        spErr.setBorder(BorderFactory.createLineBorder(ThemePalette.BORDER_STRONG, 1));
+        RoundedStyleUtil.styleScrollBorder(spErr, ThemePalette.BORDER_STRONG);
 
         JLabel lbErrFoot = new JLabel("Perbaiki baris bermasalah di berkas sumber, lalu pilih berkas ulang.");
         lbErrFoot.setForeground(ThemePalette.TEXT_SECONDARY);
@@ -135,13 +138,13 @@ public class ImportDialog extends JPanel {
         footer.setOpaque(false);
         JButton btnClose = new JButton("Tutup", SvgIconUtil.navy("cancel.svg", 14));
         btnClose.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10");
         btnClose.addActionListener(e -> ModalDialog.closeAllModal());
 
         btnApply.setEnabled(false);
         btnApply.setIcon(SvgIconUtil.white("check.svg", 14));
         btnApply.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0;margin:6,14,6,14");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0;margin:6,14,6,14");
         btnApply.addActionListener(e -> applyValidData());
 
         footer.add(new JLabel(), "growx");

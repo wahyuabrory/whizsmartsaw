@@ -6,6 +6,7 @@ import com.grandwhiz.spk.model.ServqualCriterion;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
 import com.grandwhiz.spk.ui.component.FormInputUtil;
+import com.grandwhiz.spk.ui.component.RoundedStyleUtil;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.util.ValidationException;
 import java.awt.Dimension;
@@ -92,6 +93,7 @@ public class CriteriaDialog extends JPanel {
         txtDesc.setWrapStyleWord(true);
         JScrollPane scroll = new JScrollPane(txtDesc);
         scroll.setPreferredSize(new Dimension(420, 74));
+        RoundedStyleUtil.styleScrollBorder(scroll, ThemePalette.BORDER_STRONG);
         add(scroll, "span 3, growx");
 
         if (existing != null) {
@@ -107,12 +109,12 @@ public class CriteriaDialog extends JPanel {
         actions.setOpaque(false);
         JButton btnCancel = new JButton("Batal", SvgIconUtil.navy("cancel.svg", 14));
         btnCancel.putClientProperty(FlatClientProperties.STYLE,
-                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
+                "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:10");
         btnCancel.addActionListener(e -> ModalDialog.closeAllModal());
 
         JButton btnSave = new JButton("Simpan", SvgIconUtil.white("save_white.svg", 14));
         btnSave.putClientProperty(FlatClientProperties.STYLE,
-                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
+                "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:10;borderWidth:0");
 
         Runnable saveAction = () -> {
             try {
