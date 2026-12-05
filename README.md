@@ -2,20 +2,21 @@
 
 SPK Grand Whiz is a desktop app that helps staff and managers at Hotel Grand Whiz Poins Simatupang decide which hotel services to improve first. It uses guest survey scores to rank services such as front desk, housekeeping, and room service for each evaluation period.
 
-Enter scores by hand or import survey responses from a CSV file. The results show each service's rank and weakest area. Managers can review the results and export a PDF report. The app works offline, stores data on the computer that runs it, and lets administrators back up the database.
+Enter scores by hand or import survey responses from a CSV or Excel file. Administrators set the weights and finalize the results. Managers can review rankings, compare finalized periods, and export PDF reports. The app stores survey data and results in MySQL.
 
 ## Try it with sample data
 
-If you have the portable Windows package, extract the whole package and open `SPK-GrandWhiz.exe`. If you have only the source files from GitHub, see [Run from source](#run-from-source).
+First, [run the app with a local MySQL database](#run-from-source). Use a fresh demo database, not one that contains hotel data.
 
 The app interface is in Indonesian. The steps below use the labels you see on screen.
 
 1. On a new database, sign in as `admin` with the initial password `admin123`. Change the default passwords before using real hotel data.
-2. Open **Input Skor & Periode**. Use **Periode Baru** to create an evaluation period, then select it.
-3. Select **Impor CSV Responden**, then **Pilih Berkas CSV...**. Choose the [sample survey](samples/sample_survey.csv) from your local copy of the project and select **Terapkan ke Matriks**. The app averages the responses for each service and criterion.
-4. Select **Hitung SMART & SAW**. View the rankings in **Hasil SMART-SAW**. To save a report, open **Laporan PDF** and select **Ekspor Laporan PDF**.
+2. Open **Periode & Bobot Kriteria**. Create and select a period with **Periode Baru**, then enter the weights and select **Simpan Bobot**.
+3. Open **Input & Impor Kuesioner** and select **Impor Berkas (.csv/.xlsx)**. Open the [sample survey workbook](samples/data_kuesioner_bab4_50resp.xlsx) and select **Terapkan Data Valid** after the preview shows no errors.
+4. Select **Hitung Penilaian** and review the rankings in **Hasil Penilaian**.
+5. To save a PDF, open **Perbandingan & Laporan PDF** and select **Ekspor Laporan PDF**. To lock the results and make the period available for comparisons, select **Kunci Periode (Final)** in **Hasil Penilaian**.
 
-With the default weights, housekeeping ranks first and room service ranks last in this sample. To use your own survey, select **Download Template CSV** to get a file with the active criteria.
+For your own survey, download a template with **Templat .csv** or **Templat .xlsx** in **Input & Impor Kuesioner**.
 
 ## How scores become rankings
 
@@ -23,24 +24,35 @@ SERVQUAL supplies the criteria, such as reliability and responsiveness. SMART co
 
 ## Run from source
 
-You need JDK 21 or later and Apache Maven. Set `JAVA_HOME` to your JDK folder and put its `bin` directory on `PATH` so Maven and `java` use the same JDK. From the project folder, run `mvn -v` to verify the Java version Maven uses, then build the JAR:
+You need JDK 21 or later, Apache Maven, and a MySQL server. Set `JAVA_HOME` to your JDK folder and put its `bin` directory on `PATH`. Run `mvn -v` to verify which Java version Maven uses.
+
+For a local demo, use the MySQL service in [docker-compose.yml](docker-compose.yml) with Docker Compose. Run these commands from the project folder. Wait for MySQL to show as healthy before starting the app.
 
 ```sh
-mvn package
+docker compose up -d mysql
+docker compose ps mysql
+```
+
+Copy [config/db.properties.example](config/db.properties.example) to `config/db.properties` if the file does not exist. The example matches the demo service. To use a different server, enter its connection settings instead. Keep the demo credentials out of shared environments and do not commit your local settings.
+
+Build the JAR without running tests against the configured database:
+
+```sh
+mvn -DskipTests package
 ```
 
 From the project folder, run the command below. Replace `VERSION` with the version in the JAR filename under `target/`. Use the file that does not start with `original-`.
 
 ```sh
-java -jar target/spk-grandwhiz-VERSION.jar
+java -jar target/spk-servqual-smart-saw-VERSION.jar
 ```
 
-By default, the app creates a SQLite database in `data/` under the working directory. To try it without changing existing data, start it from a new working directory and use the JAR's absolute path.
+At startup, Flyway applies the MySQL schema and seed data to the configured database. Use a fresh MySQL database for the demo. The app does not import data from the old SQLite database.
 
-To build the portable Windows package, use the [PowerShell packaging script](scripts/build-portable-exe.ps1). The script replaces the `dist/SPK-GrandWhiz/` build output if it already exists.
+The [Windows packaging script](scripts/build-portable-exe.ps1) still expects the old JAR name. Use the JAR launch above until the script is updated.
 
 ## For developers
 
-The app uses Java Swing and FlatLaf for the interface, SQLite and Flyway for storage and migrations, and OpenPDF for reports. See [pom.xml](pom.xml) for dependencies and build settings. Use `mvn test` to run the tests without building a package.
+The app uses Java Swing and FlatLaf for the interface, MySQL and Flyway for storage and migrations, and OpenPDF for reports. See [pom.xml](pom.xml) for dependencies and build settings. To run the tests without using a database, run `mvn "-Dtest=!MySqlRepositoryIntegrationTest" test`. Run the MySQL integration test only against a disposable database. It applies migrations and deletes test-period rows.
 
-Start with [MainApp](src/main/java/com/grandwhiz/spk/app/MainApp.java) for the startup flow or [SmartSawCalculatorService](src/main/java/com/grandwhiz/spk/service/SmartSawCalculatorService.java) for the ranking calculation.
+Start with [MainApp](src/main/java/com/grandwhiz/spk/app/MainApp.java) for startup or [SmartSawCalculator](src/main/java/com/grandwhiz/spk/service/SmartSawCalculator.java) for the ranking calculation.
