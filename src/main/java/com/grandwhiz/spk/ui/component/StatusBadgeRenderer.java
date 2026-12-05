@@ -43,27 +43,41 @@ public class StatusBadgeRenderer extends JPanel implements TableCellRenderer {
         Color fg;
         Color borderColor;
         String norm = text.toUpperCase();
-        switch (norm) {
-            case "SANGAT BAIK", "FINAL", "AKTIF", "LENGKAP", "VALID" -> {
-                bg = ThemePalette.ACCENT_NAVY;
-                fg = Color.WHITE;
-                borderColor = ThemePalette.ACCENT_NAVY;
-            }
-            case "BAIK", "BENEFIT", "ADMIN", "DRAFT" -> {
-                bg = ThemePalette.BLUE_SOFT_BG;
-                fg = ThemePalette.ACCENT_NAVY;
-                borderColor = ThemePalette.BLUE_SOFT_BG;
-            }
-            case "CUKUP", "MANAJER", "MANAGER" -> {
-                bg = ThemePalette.SURFACE_NEUTRAL;
-                fg = ThemePalette.TEXT_PRIMARY;
-                borderColor = ThemePalette.BORDER_STRONG;
-            }
-            default -> {
-                // Kurang, Sangat Kurang, Nonaktif, Belum Lengkap, Galat -> border tegas putih-biru-netral
-                bg = ThemePalette.SURFACE;
-                fg = ThemePalette.TEXT_PRIMARY;
-                borderColor = ThemePalette.BORDER_PRIORITY;
+        if (norm.startsWith("NAIK")) {
+            bg = ThemePalette.ACCENT_NAVY;
+            fg = Color.WHITE;
+            borderColor = ThemePalette.ACCENT_NAVY;
+        } else if (norm.startsWith("TURUN")) {
+            bg = ThemePalette.SURFACE;
+            fg = ThemePalette.TEXT_PRIMARY;
+            borderColor = ThemePalette.BORDER_PRIORITY;
+        } else {
+            switch (norm) {
+                case "FINAL", "AKTIF", "LENGKAP", "VALID" -> {
+                    bg = ThemePalette.ACCENT_NAVY;
+                    fg = Color.WHITE;
+                    borderColor = ThemePalette.ACCENT_NAVY;
+                }
+                case "BENEFIT", "ADMIN", "DRAFT" -> {
+                    bg = ThemePalette.BLUE_SOFT_BG;
+                    fg = ThemePalette.ACCENT_NAVY;
+                    borderColor = ThemePalette.BLUE_SOFT_BG;
+                }
+                case "COST" -> {
+                    bg = ThemePalette.SURFACE_SUBTLE;
+                    fg = ThemePalette.ACCENT_NAVY;
+                    borderColor = ThemePalette.BORDER_PRIORITY;
+                }
+                case "MANAJER", "MANAGER", "TETAP" -> {
+                    bg = ThemePalette.SURFACE_NEUTRAL;
+                    fg = ThemePalette.TEXT_PRIMARY;
+                    borderColor = ThemePalette.BORDER_STRONG;
+                }
+                default -> {
+                    bg = ThemePalette.SURFACE;
+                    fg = ThemePalette.TEXT_PRIMARY;
+                    borderColor = ThemePalette.BORDER_PRIORITY;
+                }
             }
         }
 
@@ -72,7 +86,7 @@ public class StatusBadgeRenderer extends JPanel implements TableCellRenderer {
         badge.putClientProperty(FlatClientProperties.STYLE, "font:bold 11");
         badge.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(borderColor, 1, true),
-                BorderFactory.createEmptyBorder(3, 14, 3, 14)));
+                BorderFactory.createEmptyBorder(3, 12, 3, 12)));
         return this;
     }
 }

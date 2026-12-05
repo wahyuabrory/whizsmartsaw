@@ -9,6 +9,7 @@ import com.grandwhiz.spk.model.ServiceUnit;
 import com.grandwhiz.spk.model.ServqualCriterion;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
+import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.RoundedAccentBorder;
 import com.grandwhiz.spk.ui.component.StatusBadgeRenderer;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
@@ -27,6 +28,7 @@ import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.SwingConstants;
 import javax.swing.SwingWorker;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
@@ -34,8 +36,8 @@ import net.miginfocom.swing.MigLayout;
 import raven.modal.ModalDialog;
 
 /**
- * Dialog Impor Berkas Kuesioner (.csv / .xlsx) sesuai wireframe Gambar 4.14:
- * bilah progres SwingWorker, pratinjau validasi baris, ringkasan galat Putih-Biru, dan commit atomik.
+ * Dialog Impor Berkas Kuesioner (.csv / .xlsx) Iterasi 2 (EV-02, EV-07, EV-08):
+ * menyesuaikan kolom kriteria aktif dinamis, header tabel selaras, serta urutan fokus Tab teratur.
  */
 public class ImportDialog extends JPanel {
 
@@ -46,7 +48,7 @@ public class ImportDialog extends JPanel {
     private final JProgressBar progressBar = new JProgressBar(0, 100);
     private final JLabel lbPercent = new JLabel("0%");
     private final DefaultTableModel previewModel = new DefaultTableModel(
-            new Object[]{"Baris", "Kode Resp.", "Unit", "Skor C1-C5", "Status Validasi"}, 0) {
+            new Object[]{"Baris", "Kode Resp.", "Unit", "Skor Kriteria Aktif", "Status Validasi"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -68,14 +70,12 @@ public class ImportDialog extends JPanel {
 
         JPanel top = new JPanel(new MigLayout("fillx, insets 0", "[pref!]8[pref!]10[grow]", "[center]"));
         top.setOpaque(false);
-        JButton btnBrowse = new JButton("Pilih Berkas (.csv/.xlsx)...");
-        btnBrowse.setIcon(SvgIconUtil.white("upload.svg", 14));
+        JButton btnBrowse = new JButton("Pilih Berkas (.csv/.xlsx)...", SvgIconUtil.white("upload.svg", 14));
         btnBrowse.putClientProperty(FlatClientProperties.STYLE,
                 "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
         btnBrowse.addActionListener(e -> chooseAndParseFile());
 
-        JButton btnSample = new JButton("Unduh Templat");
-        btnSample.setIcon(SvgIconUtil.navy("download.svg", 14));
+        JButton btnSample = new JButton("Unduh Templat", SvgIconUtil.navy("download.svg", 14));
         btnSample.putClientProperty(FlatClientProperties.STYLE,
                 "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
         btnSample.addActionListener(e -> saveXlsxTemplate());
@@ -103,9 +103,10 @@ public class ImportDialog extends JPanel {
         previewTable.getColumnModel().getColumn(0).setPreferredWidth(56);
         previewTable.getColumnModel().getColumn(1).setPreferredWidth(90);
         previewTable.getColumnModel().getColumn(2).setPreferredWidth(64);
-        previewTable.getColumnModel().getColumn(3).setPreferredWidth(180);
+        previewTable.getColumnModel().getColumn(3).setPreferredWidth(185);
         previewTable.getColumnModel().getColumn(4).setPreferredWidth(120);
         previewTable.getColumnModel().getColumn(4).setCellRenderer(new StatusBadgeRenderer());
+        TableStyleUtil.setColumnAlignment(previewTable, SwingConstants.CENTER, 0, 1, 2, 3);
         JScrollPane spTable = new JScrollPane(previewTable);
         TableStyleUtil.styleScrollPane(spTable);
 
@@ -132,8 +133,7 @@ public class ImportDialog extends JPanel {
 
         JPanel footer = new JPanel(new MigLayout("fillx, insets 0", "[grow][pref!]8[pref!]", "[center]"));
         footer.setOpaque(false);
-        JButton btnClose = new JButton("Tutup");
-        btnClose.setIcon(SvgIconUtil.navy("cancel.svg", 14));
+        JButton btnClose = new JButton("Tutup", SvgIconUtil.navy("cancel.svg", 14));
         btnClose.putClientProperty(FlatClientProperties.STYLE,
                 "background:#FFFFFF;foreground:#01305C;borderColor:#CBD5E1;borderWidth:1;font:bold 12;arc:8");
         btnClose.addActionListener(e -> ModalDialog.closeAllModal());
@@ -153,6 +153,8 @@ public class ImportDialog extends JPanel {
         add(spTable, "growx");
         add(errorBox, "growx, hidemode 3");
         add(footer, "growx");
+
+        FormInputUtil.configureFocusOrder(this, btnBrowse, btnSample, btnApply, btnClose);
     }
 
     private void chooseAndParseFile() {
@@ -176,7 +178,7 @@ public class ImportDialog extends JPanel {
             protected ImportPreviewResult doInBackground() {
                 try {
                     List<ServiceUnit> units = ServiceRegistry.getInstance().getMasterDataService().listActiveUnits();
-                    List<ServqualCriterion> criteria = ServiceRegistry.getInstance().getMasterDataService().listCriteria();
+                    List<ServqualCriterion> criteria = ServiceRegistry.getInstance().getMasterDataService().listActiveCriteria();
                     return ServiceRegistry.getInstance().getImportParserService()
                             .parseFile(file, units, criteria, this::publish);
                 } catch (Exception ex) {
@@ -220,12 +222,11 @@ public class ImportDialog extends JPanel {
         lbPercent.setText("100%");
         previewModel.setRowCount(0);
         for (ImportRowEntry row : res.allRows()) {
-            String scoreSummary = row.c1() + " | " + row.c2() + " | " + row.c3() + " | " + row.c4() + " | " + row.c5();
             previewModel.addRow(new Object[]{
                     "#" + row.rowNumber(),
                     row.respondentCode(),
                     row.unitCode(),
-                    scoreSummary,
+                    row.formatScoreSummary(),
                     row.valid() ? "Valid" : "Tidak Valid"
             });
         }
@@ -293,12 +294,13 @@ public class ImportDialog extends JPanel {
         }
         Path target = chooser.getSelectedFile().toPath();
         if (!target.getFileName().toString().toLowerCase().endsWith(".xlsx")) {
-            target = Path.of(target.toString() + ".xlsx");
+            target = Path.of(target + ".xlsx");
         }
         try {
             List<ServiceUnit> units = ServiceRegistry.getInstance().getMasterDataService().listActiveUnits();
-            ServiceRegistry.getInstance().getImportParserService().writeTemplateXlsx(target, units);
-            AlertUtils.toastSuccess(this, "Templat .xlsx disimpan ke " + target.getFileName());
+            List<ServqualCriterion> criteria = ServiceRegistry.getInstance().getMasterDataService().listActiveCriteria();
+            ServiceRegistry.getInstance().getImportParserService().writeTemplateXlsx(target, units, criteria);
+            AlertUtils.toastSuccess(this, "Templat .xlsx (" + criteria.size() + " kriteria aktif) disimpan ke " + target.getFileName());
         } catch (Exception ex) {
             AlertUtils.toastError(this, ex.getMessage());
         }

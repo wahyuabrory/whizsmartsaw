@@ -5,6 +5,7 @@ import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.model.ServiceUnit;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
+import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.util.ValidationException;
 import java.awt.Dimension;
@@ -36,8 +37,8 @@ public class ServiceUnitDialog extends JPanel {
 
         spOrder = new JSpinner(new SpinnerNumberModel(existing != null ? existing.sortOrder() : defaultOrder, 1, 99, 1));
 
-        add(boldLabel("Kode Unit"), "");
-        add(boldLabel("Urutan Tampil"), "");
+        add(FormInputUtil.bindFieldLabel(boldLabel("Kode Unit"), txtCode), "");
+        add(FormInputUtil.bindFieldLabel(boldLabel("Urutan Tampil"), spOrder), "");
 
         txtCode.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "A1..An");
         txtCode.setPreferredSize(new Dimension(180, 34));
@@ -45,12 +46,12 @@ public class ServiceUnitDialog extends JPanel {
         add(txtCode, "growx");
         add(spOrder, "growx");
 
-        add(boldLabel("Nama Unit Pelayanan Hotel"), "span 2");
+        add(FormInputUtil.bindFieldLabel(boldLabel("Nama Unit Pelayanan Hotel"), txtName), "span 2");
         txtName.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Contoh: Pelayanan Concierge & Bellboy");
         txtName.setPreferredSize(new Dimension(380, 34));
         add(txtName, "span 2, growx");
 
-        add(boldLabel("Deskripsi Singkat"), "span 2");
+        add(FormInputUtil.bindFieldLabel(boldLabel("Deskripsi Singkat"), txtDesc), "span 2");
         txtDesc.setLineWrap(true);
         txtDesc.setWrapStyleWord(true);
         JScrollPane scroll = new JScrollPane(txtDesc);
@@ -60,10 +61,10 @@ public class ServiceUnitDialog extends JPanel {
         JPanel infoBox = new JPanel(new MigLayout("wrap, fillx, insets 10 12 10 12", "[grow]", "[]2[]"));
         infoBox.setBackground(ThemePalette.BLUE_SUBTLE_BG);
         infoBox.setBorder(BorderFactory.createDashedBorder(ThemePalette.BORDER_STRONG));
-        JLabel lbInfoTitle = new JLabel("Keterkaitan 5 Aspek Penilaian:");
+        JLabel lbInfoTitle = new JLabel("Keterkaitan Kriteria Penilaian:");
         lbInfoTitle.setForeground(ThemePalette.ACCENT_NAVY);
         lbInfoTitle.putClientProperty(FlatClientProperties.STYLE, "font:bold 11");
-        JLabel lbInfoSub = new JLabel("Aspek C1-C5 otomatis disiapkan pada Tab 2 untuk unit ini.");
+        JLabel lbInfoSub = new JLabel("Seluruh butir aspek kriteria aktif otomatis disiapkan pada Tab 2 untuk unit ini.");
         lbInfoSub.setForeground(ThemePalette.TEXT_SECONDARY);
         lbInfoSub.putClientProperty(FlatClientProperties.STYLE, "font:11");
         infoBox.add(lbInfoTitle);
@@ -88,12 +89,12 @@ public class ServiceUnitDialog extends JPanel {
         btnSave.setIcon(SvgIconUtil.white("save_white.svg", 14));
         btnSave.putClientProperty(FlatClientProperties.STYLE,
                 "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
-        btnSave.addActionListener(e -> {
+        Runnable saveAction = () -> {
             try {
                 if (existing == null) {
                     ServiceRegistry.getInstance().getMasterDataService().createUnit(
                             txtCode.getText(), txtName.getText(), txtDesc.getText(), (Integer) spOrder.getValue());
-                    AlertUtils.toastSuccess(this, "Unit pelayanan baru & 5 aspek kuesioner berhasil ditambahkan.");
+                    AlertUtils.toastSuccess(this, "Unit pelayanan baru & butir aspek kriteria aktif berhasil ditambahkan.");
                 } else {
                     ServiceRegistry.getInstance().getMasterDataService().updateUnit(
                             existing.id(), txtCode.getText(), txtName.getText(), txtDesc.getText(), (Integer) spOrder.getValue());
@@ -106,12 +107,16 @@ public class ServiceUnitDialog extends JPanel {
             } catch (ValidationException ex) {
                 AlertUtils.toastError(this, ex.getMessage());
             }
-        });
+        };
+        btnSave.addActionListener(e -> saveAction.run());
+        FormInputUtil.bindEnterKey(saveAction, txtCode, txtName);
 
         actions.add(new JLabel(), "growx");
         actions.add(btnCancel);
         actions.add(btnSave);
         add(actions, "span 2, growx");
+
+        FormInputUtil.configureFocusOrder(this, txtCode, spOrder, txtName, txtDesc, btnSave, btnCancel);
     }
 
     private static JLabel boldLabel(String text) {

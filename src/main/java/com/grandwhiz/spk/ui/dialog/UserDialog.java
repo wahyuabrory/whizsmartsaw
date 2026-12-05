@@ -57,18 +57,18 @@ public class UserDialog extends JPanel {
         txtFullName.setPreferredSize(new Dimension(0, 34));
         cbxRole.setPreferredSize(new Dimension(0, 34));
 
-        add(new JLabel("Username"));
+        add(FormInputUtil.bindFieldLabel(new JLabel("Username"), txtUsername));
         add(txtUsername);
-        add(new JLabel("Nama Lengkap"));
+        add(FormInputUtil.bindFieldLabel(new JLabel("Nama Lengkap"), txtFullName));
         add(txtFullName);
-        add(new JLabel("Peran (Role)"));
+        add(FormInputUtil.bindFieldLabel(new JLabel("Peran (Role)"), cbxRole));
         add(cbxRole);
 
         if (editing == null) {
             txtPassword = new JPasswordField();
             txtPassword.putClientProperty(FlatClientProperties.STYLE, "showRevealButton:true;showCapsLock:true");
             txtPassword.setPreferredSize(new Dimension(0, 34));
-            add(new JLabel("Kata Sandi Awal (min. 6 karakter)"));
+            add(FormInputUtil.bindFieldLabel(new JLabel("Kata Sandi Awal (min. 6 karakter)"), txtPassword));
             add(txtPassword);
         } else {
             txtUsername.setText(editing.username());
@@ -98,6 +98,12 @@ public class UserDialog extends JPanel {
         actions.add(btnCancel);
         actions.add(btnSave);
         add(actions, "growx");
+
+        if (editing == null) {
+            FormInputUtil.configureFocusOrder(this, txtUsername, txtFullName, cbxRole, txtPassword, btnSave, btnCancel);
+        } else {
+            FormInputUtil.configureFocusOrder(this, txtFullName, cbxRole, chkActive, btnSave, btnCancel);
+        }
     }
 
     private void save() {

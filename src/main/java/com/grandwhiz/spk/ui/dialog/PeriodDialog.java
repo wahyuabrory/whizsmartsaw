@@ -5,6 +5,7 @@ import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.model.EvaluationPeriod;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.component.AlertUtils;
+import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.util.ValidationException;
 import java.awt.Dimension;
@@ -40,12 +41,12 @@ public class PeriodDialog extends JPanel {
         txtEnd.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "YYYY-MM-DD (contoh: 2027-03-31)");
         txtEnd.setPreferredSize(new Dimension(180, 34));
 
-        add(bold("Kode Periode"), "span 2");
+        add(FormInputUtil.bindFieldLabel(bold("Kode Periode"), txtCode), "span 2");
         add(txtCode, "span 2, growx");
-        add(bold("Nama Periode Evaluasi"), "span 2");
+        add(FormInputUtil.bindFieldLabel(bold("Nama Periode Evaluasi"), txtName), "span 2");
         add(txtName, "span 2, growx");
-        add(bold("Tanggal Mulai (YYYY-MM-DD)"), "");
-        add(bold("Tanggal Selesai (YYYY-MM-DD)"), "");
+        add(FormInputUtil.bindFieldLabel(bold("Tanggal Mulai (YYYY-MM-DD)"), txtStart), "");
+        add(FormInputUtil.bindFieldLabel(bold("Tanggal Selesai (YYYY-MM-DD)"), txtEnd), "");
         add(txtStart, "growx");
         add(txtEnd, "growx");
 
@@ -72,7 +73,7 @@ public class PeriodDialog extends JPanel {
         btnSave.setIcon(SvgIconUtil.white("save_white.svg", 14));
         btnSave.putClientProperty(FlatClientProperties.STYLE,
                 "background:#01305C;foreground:#FFFFFF;font:bold 12;arc:8;borderWidth:0");
-        btnSave.addActionListener(e -> {
+        Runnable saveAction = () -> {
             try {
                 LocalDate start = parseDateOrNull(txtStart.getText());
                 LocalDate end = parseDateOrNull(txtEnd.getText());
@@ -89,11 +90,16 @@ public class PeriodDialog extends JPanel {
             } catch (ValidationException ex) {
                 AlertUtils.toastError(this, ex.getMessage());
             }
-        });
+        };
+        btnSave.addActionListener(e -> saveAction.run());
+        FormInputUtil.bindEnterKey(saveAction, txtCode, txtName, txtStart, txtEnd);
+
         actions.add(new JLabel(), "growx");
         actions.add(btnCancel);
         actions.add(btnSave);
         add(actions, "span 2, growx");
+
+        FormInputUtil.configureFocusOrder(this, txtCode, txtName, txtStart, txtEnd, btnSave, btnCancel);
     }
 
     private static LocalDate parseDateOrNull(String raw) {

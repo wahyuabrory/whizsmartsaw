@@ -63,11 +63,13 @@ public class ResetPasswordDialog extends JPanel {
         actions.add(btnSave);
 
         add(new JLabel("Masukkan kata sandi baru untuk akun " + targetUser.fullName() + ":"));
-        add(new JLabel("Kata Sandi Baru (min. 6 karakter)"));
+        add(FormInputUtil.bindFieldLabel(new JLabel("Kata Sandi Baru (min. 6 karakter)"), txtNewPassword));
         add(txtNewPassword);
-        add(new JLabel("Konfirmasi Kata Sandi Baru"));
+        add(FormInputUtil.bindFieldLabel(new JLabel("Konfirmasi Kata Sandi Baru"), txtConfirmPassword));
         add(txtConfirmPassword);
         add(actions, "growx");
+
+        FormInputUtil.configureFocusOrder(this, txtNewPassword, txtConfirmPassword, btnSave, btnCancel);
     }
 
     private void save() {

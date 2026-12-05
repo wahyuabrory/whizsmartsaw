@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.grandwhiz.spk.config.ThemePalette;
 import com.grandwhiz.spk.service.ServiceRegistry;
 import com.grandwhiz.spk.ui.AppResources;
+import com.grandwhiz.spk.ui.component.FormInputUtil;
 import com.grandwhiz.spk.ui.component.SvgIconUtil;
 import com.grandwhiz.spk.ui.shell.NavigationManager;
 import com.grandwhiz.spk.util.ValidationException;
@@ -50,6 +51,7 @@ public class LoginPanel extends JPanel {
         add(card);
 
         installKeyboardHooks();
+        FormInputUtil.configureFocusOrder(this, txtUsername, txtPassword, btnLogin);
     }
 
     private JPanel buildLeftFormPanel() {
@@ -75,7 +77,7 @@ public class LoginPanel extends JPanel {
                 BorderFactory.createMatteBorder(1, 4, 1, 1, ThemePalette.ACCENT_NAVY),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
 
-        JLabel lbUserLbl = new JLabel("Username");
+        JLabel lbUserLbl = FormInputUtil.bindFieldLabel(new JLabel("Username"), txtUsername);
         lbUserLbl.setForeground(ThemePalette.TEXT_PRIMARY);
         lbUserLbl.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
 
@@ -83,7 +85,7 @@ public class LoginPanel extends JPanel {
         txtUsername.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, SvgIconUtil.muted("username.svg", 16));
         txtUsername.setPreferredSize(new Dimension(0, 38));
 
-        JLabel lbPassLbl = new JLabel("Password");
+        JLabel lbPassLbl = FormInputUtil.bindFieldLabel(new JLabel("Password"), txtPassword);
         lbPassLbl.setForeground(ThemePalette.TEXT_PRIMARY);
         lbPassLbl.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
 

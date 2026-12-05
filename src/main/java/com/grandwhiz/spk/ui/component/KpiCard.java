@@ -19,7 +19,7 @@ public class KpiCard extends JPanel {
     private final JLabel lbSubtitle;
 
     public KpiCard(String title, String iconName, Color accentColor) {
-        setLayout(new MigLayout("wrap 2, fillx, insets 14 16 14 16", "[0, grow][pref!]", "[]6[]4[]"));
+        setLayout(new MigLayout("wrap 2, fillx, insets 12 14 12 14", "[0, grow][pref!]", "[]6[]4[]"));
         setMinimumSize(new Dimension(0, 88));
         setBackground(ThemePalette.SURFACE);
         putClientProperty(FlatClientProperties.STYLE, "arc:8;background:#FFFFFF");
@@ -28,15 +28,15 @@ public class KpiCard extends JPanel {
                 BorderFactory.createMatteBorder(3, 1, 1, 1, strip),
                 BorderFactory.createEmptyBorder(2, 2, 2, 2)));
 
-        lbTitle = new JLabel(title);
+        lbTitle = new JLabel("<html>" + title + "</html>");
         lbTitle.setForeground(ThemePalette.TEXT_SECONDARY);
-        lbTitle.putClientProperty(FlatClientProperties.STYLE, "font:bold 12");
+        lbTitle.putClientProperty(FlatClientProperties.STYLE, "font:bold 11");
 
         JLabel lbIcon = new JLabel(SvgIconUtil.tinted(iconName, 18, 18, ThemePalette.ACCENT_NAVY));
 
         lbValue = new JLabel("-");
         lbValue.setForeground(ThemePalette.TEXT_PRIMARY);
-        lbValue.putClientProperty(FlatClientProperties.STYLE, "font:bold 18");
+        lbValue.putClientProperty(FlatClientProperties.STYLE, "font:bold 17");
 
         lbSubtitle = new JLabel(" ");
         lbSubtitle.setForeground(ThemePalette.TEXT_SECONDARY);
