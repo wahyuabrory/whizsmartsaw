@@ -3,6 +3,7 @@ package com.grandwhiz.spk.repository;
 import com.grandwhiz.spk.model.EvaluationPeriod;
 import com.grandwhiz.spk.model.PeriodStatus;
 import com.grandwhiz.spk.model.PeriodWeight;
+import com.grandwhiz.spk.model.ServqualCriterion;
 import com.grandwhiz.spk.util.DataAccessException;
 import java.sql.Connection;
 import java.sql.Date;
@@ -19,7 +20,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Repository JDBC untuk {@code evaluation_periods} dan {@code period_weights}.
+ * Repository JDBC untuk {@code evaluation_periods} dan {@code period_weights}
+ * dengan pewarisan bobot bawaan dari master kriteria aktif (EV-03).
  */
 public class PeriodRepository {
 
@@ -62,6 +64,17 @@ public class PeriodRepository {
         }
     }
 
+    public int countFinalPeriods() {
+        String sql = "SELECT COUNT(*) FROM evaluation_periods WHERE status = 'FINAL'";
+        try (Connection conn = dbConfig.openConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (SQLException ex) {
+            throw new DataAccessException("Gagal menghitung periode FINAL", ex);
+        }
+    }
+
     public Optional<EvaluationPeriod> findById(long periodId) {
         String sql = BASE_PERIOD_SELECT + " WHERE id = ?";
         try (Connection conn = dbConfig.openConnection();
@@ -89,7 +102,8 @@ public class PeriodRepository {
     }
 
     /**
-     * Membuat periode baru dalam status DRAFT sekaligus menginisialisasi 5 baris bobot SMART default.
+     * Membuat periode baru dalam status DRAFT sekaligus mewarisi bobot bawaan
+     * dari seluruh kriteria aktif pada tabel {@code servqual_criteria}.
      */
     public EvaluationPeriod insertPeriodWithDefaultWeights(
             String periodCode,
@@ -114,15 +128,18 @@ public class PeriodRepository {
                 }
             }
 
-            String insertDefaultWeightsSql = "INSERT INTO period_weights (period_id, criteria_id, raw_weight, normalized_weight) "
-                    + "SELECT ?, id, 20, 0.200000 FROM servqual_criteria ORDER BY code ASC";
-            try (PreparedStatement psW = conn.prepareStatement(insertDefaultWeightsSql)) {
-                psW.setLong(1, periodId);
-                psW.executeUpdate();
-            }
+            copyDefaultWeightsOnConn(conn, periodId);
             return findByIdOnConn(conn, periodId)
                     .orElseThrow(() -> new DataAccessException("Periode baru tidak ditemukan"));
         });
+    }
+
+    public List<PeriodWeight> resetPeriodWeightsToDefault(long periodId) {
+        dbConfig.executeInTransaction(conn -> {
+            copyDefaultWeightsOnConn(conn, periodId);
+            return null;
+        });
+        return findWeightsByPeriodId(periodId);
     }
 
     public EvaluationPeriod updatePeriod(long periodId, String periodCode, String periodName, LocalDate startDate, LocalDate endDate) {
@@ -143,10 +160,11 @@ public class PeriodRepository {
 
     public List<PeriodWeight> findWeightsByPeriodId(long periodId) {
         String sql = "SELECT pw.id, pw.period_id, pw.criteria_id, sc.code AS criteria_code, "
-                + "sc.name AS criteria_name, pw.raw_weight, pw.normalized_weight "
+                + "sc.name AS criteria_name, sc.attribute_type, pw.raw_weight, pw.normalized_weight "
                 + "FROM period_weights pw "
                 + "JOIN servqual_criteria sc ON pw.criteria_id = sc.id "
-                + "WHERE pw.period_id = ? ORDER BY sc.code ASC";
+                + "WHERE pw.period_id = ? AND sc.is_active = 1 "
+                + "ORDER BY sc.sort_order ASC, sc.code ASC";
         try (Connection conn = dbConfig.openConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, periodId);
@@ -159,6 +177,7 @@ public class PeriodRepository {
                             rs.getLong("criteria_id"),
                             rs.getString("criteria_code"),
                             rs.getString("criteria_name"),
+                            rs.getString("attribute_type"),
                             rs.getInt("raw_weight"),
                             rs.getDouble("normalized_weight")));
                 }
@@ -200,6 +219,46 @@ public class PeriodRepository {
             }
         } catch (SQLException ex) {
             throw new DataAccessException("Gagal menghitung responden periode ID " + periodId, ex);
+        }
+    }
+
+    private void copyDefaultWeightsOnConn(Connection conn, long periodId) throws SQLException {
+        List<ServqualCriterion> activeCriteria = new ArrayList<>();
+        String sqlCrit = "SELECT id, code, name, attribute_type, default_weight, is_active, sort_order, description "
+                + "FROM servqual_criteria WHERE is_active = 1 ORDER BY sort_order ASC, code ASC";
+        try (PreparedStatement ps = conn.prepareStatement(sqlCrit);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                activeCriteria.add(new ServqualCriterion(
+                        rs.getLong("id"),
+                        rs.getString("code"),
+                        rs.getString("name"),
+                        rs.getString("attribute_type"),
+                        rs.getInt("default_weight"),
+                        rs.getInt("is_active") == 1,
+                        rs.getInt("sort_order"),
+                        rs.getString("description")));
+            }
+        }
+        if (activeCriteria.isEmpty()) {
+            return;
+        }
+        try (PreparedStatement psDel = conn.prepareStatement("DELETE FROM period_weights WHERE period_id = ?")) {
+            psDel.setLong(1, periodId);
+            psDel.executeUpdate();
+        }
+        long sumRaw = activeCriteria.stream().mapToLong(ServqualCriterion::defaultWeight).sum();
+        String insertSql = "INSERT INTO period_weights (period_id, criteria_id, raw_weight, normalized_weight) VALUES (?, ?, ?, ?)";
+        try (PreparedStatement psIns = conn.prepareStatement(insertSql)) {
+            for (ServqualCriterion c : activeCriteria) {
+                double norm = sumRaw > 0 ? ((double) c.defaultWeight() / (double) sumRaw) : (1.0 / activeCriteria.size());
+                psIns.setLong(1, periodId);
+                psIns.setLong(2, c.id());
+                psIns.setInt(3, c.defaultWeight());
+                psIns.setDouble(4, norm);
+                psIns.addBatch();
+            }
+            psIns.executeBatch();
         }
     }
 

@@ -1,6 +1,7 @@
 package com.grandwhiz.spk.repository;
 
 import com.grandwhiz.spk.model.ImportRowEntry;
+import com.grandwhiz.spk.model.ServiceUnit;
 import com.grandwhiz.spk.model.ServqualCriterion;
 import com.grandwhiz.spk.model.SourceType;
 import com.grandwhiz.spk.model.SurveyRespondent;
@@ -22,6 +23,7 @@ import java.util.Objects;
 
 /**
  * Repository JDBC untuk responden anonim ({@code survey_respondents}) dan skor kuesioner ({@code survey_scores}).
+ * Mendukung agregasi matriks dinamis >= 2 kriteria aktif (EV-02).
  */
 public class SurveyRepository {
 
@@ -59,51 +61,108 @@ public class SurveyRepository {
         }
     }
 
-    /**
-     * Menghitung agregasi rata-rata skor Xij pada presisi penuh (SUM/COUNT) langsung dari MySQL
-     * untuk seluruh unit pelayanan aktif pada periode terkait.
-     */
     public List<UnitRawAggregate> findAggregatedMatrix(long periodId) {
-        String sql = "SELECT su.id AS service_unit_id, su.code AS unit_code, su.name AS unit_name, "
-                + "COUNT(DISTINCT sr.id) AS resp_count, "
-                + "SUM(CASE WHEN sc.code = 'C1' THEN ss.score ELSE 0 END) AS sum_c1, "
-                + "SUM(CASE WHEN sc.code = 'C1' THEN 1 ELSE 0 END) AS cnt_c1, "
-                + "SUM(CASE WHEN sc.code = 'C2' THEN ss.score ELSE 0 END) AS sum_c2, "
-                + "SUM(CASE WHEN sc.code = 'C2' THEN 1 ELSE 0 END) AS cnt_c2, "
-                + "SUM(CASE WHEN sc.code = 'C3' THEN ss.score ELSE 0 END) AS sum_c3, "
-                + "SUM(CASE WHEN sc.code = 'C3' THEN 1 ELSE 0 END) AS cnt_c3, "
-                + "SUM(CASE WHEN sc.code = 'C4' THEN ss.score ELSE 0 END) AS sum_c4, "
-                + "SUM(CASE WHEN sc.code = 'C4' THEN 1 ELSE 0 END) AS cnt_c4, "
-                + "SUM(CASE WHEN sc.code = 'C5' THEN ss.score ELSE 0 END) AS sum_c5, "
-                + "SUM(CASE WHEN sc.code = 'C5' THEN 1 ELSE 0 END) AS cnt_c5 "
+        try (Connection conn = dbConfig.openConnection()) {
+            List<ServqualCriterion> activeCriteria = loadActiveCriteriaOnConn(conn);
+            return findAggregatedMatrixOnConn(conn, periodId, activeCriteria);
+        } catch (SQLException ex) {
+            throw new DataAccessException("Gagal mengagregasi matriks skor survei periode ID " + periodId, ex);
+        }
+    }
+
+    /**
+     * Menghitung agregasi rata-rata skor Xij pada presisi penuh (SUM/COUNT) secara dinamis
+     * untuk seluruh unit pelayanan aktif dan daftar kriteria aktif pada periode terkait.
+     */
+    public List<UnitRawAggregate> findAggregatedMatrix(long periodId, List<ServqualCriterion> activeCriteria) {
+        try (Connection conn = dbConfig.openConnection()) {
+            return findAggregatedMatrixOnConn(conn, periodId, activeCriteria);
+        } catch (SQLException ex) {
+            throw new DataAccessException("Gagal mengagregasi matriks skor survei periode ID " + periodId, ex);
+        }
+    }
+
+    private List<UnitRawAggregate> findAggregatedMatrixOnConn(
+            Connection conn, long periodId, List<ServqualCriterion> activeCriteria) throws SQLException {
+        String unitsSql = "SELECT su.id AS service_unit_id, su.code AS unit_code, su.name AS unit_name, "
+                + "COUNT(DISTINCT sr.id) AS resp_count "
                 + "FROM service_units su "
                 + "JOIN survey_scores ss ON ss.service_unit_id = su.id "
                 + "JOIN survey_respondents sr ON ss.respondent_id = sr.id AND sr.period_id = ? "
-                + "JOIN servqual_criteria sc ON ss.criteria_id = sc.id "
                 + "WHERE su.is_active = 1 "
                 + "GROUP BY su.id, su.code, su.name, su.sort_order "
                 + "ORDER BY su.sort_order ASC, su.code ASC";
-        try (Connection conn = dbConfig.openConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+        List<ServiceUnit> unitsWithResp = new ArrayList<>();
+        Map<Long, Integer> respCountByUnit = new HashMap<>();
+        try (PreparedStatement ps = conn.prepareStatement(unitsSql)) {
             ps.setLong(1, periodId);
             try (ResultSet rs = ps.executeQuery()) {
-                List<UnitRawAggregate> list = new ArrayList<>();
                 while (rs.next()) {
-                    list.add(new UnitRawAggregate(
-                            rs.getLong("service_unit_id"),
-                            rs.getString("unit_code"),
-                            rs.getString("unit_name"),
-                            rs.getInt("resp_count"),
-                            divideExact(rs.getLong("sum_c1"), rs.getLong("cnt_c1")),
-                            divideExact(rs.getLong("sum_c2"), rs.getLong("cnt_c2")),
-                            divideExact(rs.getLong("sum_c3"), rs.getLong("cnt_c3")),
-                            divideExact(rs.getLong("sum_c4"), rs.getLong("cnt_c4")),
-                            divideExact(rs.getLong("sum_c5"), rs.getLong("cnt_c5"))));
+                    long uid = rs.getLong("service_unit_id");
+                    unitsWithResp.add(new ServiceUnit(uid, rs.getString("unit_code"), rs.getString("unit_name"), "", true, 1));
+                    respCountByUnit.put(uid, rs.getInt("resp_count"));
                 }
-                return list;
             }
-        } catch (SQLException ex) {
-            throw new DataAccessException("Gagal mengagregasi matriks skor survei periode ID " + periodId, ex);
+        }
+
+        String aggSql = "SELECT ss.service_unit_id, ss.criteria_id, SUM(ss.score) AS total_score, COUNT(*) AS cnt "
+                + "FROM survey_scores ss "
+                + "JOIN survey_respondents sr ON ss.respondent_id = sr.id AND sr.period_id = ? "
+                + "GROUP BY ss.service_unit_id, ss.criteria_id";
+        Map<Long, Map<Long, Double>> unitCritAvgs = new HashMap<>();
+        try (PreparedStatement ps = conn.prepareStatement(aggSql)) {
+            ps.setLong(1, periodId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long uid = rs.getLong("service_unit_id");
+                    long cid = rs.getLong("criteria_id");
+                    double avg = divideExact(rs.getLong("total_score"), rs.getLong("cnt"));
+                    unitCritAvgs.computeIfAbsent(uid, k -> new LinkedHashMap<>()).put(cid, avg);
+                }
+            }
+        }
+
+        List<UnitRawAggregate> result = new ArrayList<>(unitsWithResp.size());
+        for (ServiceUnit u : unitsWithResp) {
+            Map<Long, Double> critMap = unitCritAvgs.getOrDefault(u.id(), Map.of());
+            double[] ordered = new double[activeCriteria.size()];
+            Map<Long, Double> filteredMap = new LinkedHashMap<>();
+            for (int j = 0; j < activeCriteria.size(); j++) {
+                long cid = activeCriteria.get(j).id();
+                double avg = critMap.getOrDefault(cid, 0.0);
+                ordered[j] = avg;
+                filteredMap.put(cid, avg);
+            }
+            result.add(new UnitRawAggregate(
+                    u.id(),
+                    u.code(),
+                    u.name(),
+                    respCountByUnit.getOrDefault(u.id(), 0),
+                    filteredMap,
+                    ordered));
+        }
+        return result;
+    }
+
+    private List<ServqualCriterion> loadActiveCriteriaOnConn(Connection conn) throws SQLException {
+        String sql = "SELECT id, code, name, attribute_type, default_weight, is_active, sort_order, description "
+                + "FROM servqual_criteria WHERE is_active = 1 ORDER BY sort_order ASC, code ASC";
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            List<ServqualCriterion> list = new ArrayList<>();
+            while (rs.next()) {
+                list.add(new ServqualCriterion(
+                        rs.getLong("id"),
+                        rs.getString("code"),
+                        rs.getString("name"),
+                        rs.getString("attribute_type"),
+                        rs.getInt("default_weight"),
+                        rs.getInt("is_active") == 1,
+                        rs.getInt("sort_order"),
+                        rs.getString("description")));
+            }
+            return list;
         }
     }
 
@@ -165,9 +224,6 @@ public class SurveyRepository {
         });
     }
 
-    /**
-     * Menyimpan seluruh baris responden hasil impor (.csv/.xlsx) dalam satu transaksi ACID atomik.
-     */
     public void saveImportedBatch(
             long periodId,
             SourceType sourceType,
@@ -250,7 +306,7 @@ public class SurveyRepository {
                 if (!rs.next()) {
                     throw new DataAccessException("Responden '" + respondentCode + "' tidak ditemukan");
                 }
-                return rs.getLong(1);
+                return rs.getLong("id");
             }
         }
     }
@@ -270,6 +326,6 @@ public class SurveyRepository {
     }
 
     private static double divideExact(long sum, long count) {
-        return count <= 0 ? 0.0 : (double) sum / (double) count;
+        return count <= 0 ? 0.0 : ((double) sum / (double) count);
     }
 }
